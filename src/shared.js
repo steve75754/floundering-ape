@@ -44,3 +44,15 @@ export const FISH = [
 ];
 
 export const RINGS = [[0, 36], [-14, 26], [-27, 21], [-34, 9], [-33, -8], [-29, -24], [-20, -38], [-11, -45.5], [4, -45.5], [17, -43], [22, -28], [28, -12], [33, 3], [28, 20], [13, 28], [0, 32], [0, 46]];
+
+// Chest badges. owner: only with the owner key. given: the owner hands them out and the server keeps the list. earned: your own game counts them.
+export const BADGES = [
+  { id: 'owner', name: 'LAKE OWNER', kind: 'owner', how: 'ONLY THE OWNER' }, { id: 'guard', name: 'DOCK GUARD', kind: 'given', how: 'FOR MODS' },
+  { id: 'catch', name: 'BIG CATCH', kind: 'given', how: 'FOR CREATORS' }, { id: 'first', name: 'FIRST CAST', kind: 'given', how: 'EARLY TESTERS' },
+  { id: 'hands', name: 'WET HANDS', kind: 'earned', how: 'FISH WITH NO ROD' }, { id: 'yanked', name: 'YANKED', kind: 'earned', how: 'GET PULLED IN' },
+  { id: 'phantom', name: 'PHANTOM', kind: 'earned', how: 'CATCH THE PHANTOM' }, { id: 'museum', name: 'FULL MUSEUM', kind: 'earned', how: 'CATCH EVERY FISH' }];
+export const YANKS = 25, GIVEN = BADGES.filter(b => b.kind === 'given').map(b => b.id), badge = id => BADGES.find(b => b.id === id);
+// may somebody wear this badge? The server asks the same question, with what it knows itself
+export const mayWear = (id, owner, given) => { const b = badge(id); return !!b && (b.kind === 'earned' || owner || (b.kind === 'given' && given.includes(id))); };
+// what has this save file earned?
+export const earned = s => ({ hands: !!s.wet, yanked: (s.yanks || 0) >= YANKS, phantom: FISH.some(f => f.sly && s.seen?.[f.name]), museum: FISH.every(f => s.seen?.[f.name]) });

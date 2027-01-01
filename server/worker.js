@@ -1,7 +1,7 @@
-// The room server. Each private room is one Room. The Desk keeps bans and recent reports for the owner.
+// The room server. Each private room is one Room. The Desk keeps bans, given badges and recent reports for the owner.
 // Nothing personal is kept: a player is a random number made by their browser, and only a scrambled copy of it is stored.
 import { DurableObject } from 'cloudflare:workers';
-import { KEYS, CODE, FULL, WHYS, HATS, FISH, RINGS, goodName, goodFur, goodCode } from '../src/shared.js';
+import { KEYS, CODE, FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, mayWear } from '../src/shared.js';
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
@@ -37,9 +37,10 @@ export class Room extends DurableObject {
   send(ws, m) { try { ws.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch {} }
   hidden(a, b) { return a.blocks.includes(b.tag) || b.blocks.includes(a.tag); }
   tell(m, from) { const s = JSON.stringify(m); for (const p of this.here()) if (!from || (p.tag !== from.tag && !this.hidden(p, from))) this.send(p.ws, s); }
-  card(p) { return { n: p.n, tag: p.tag, name: p.name, fur: p.fur, hat: p.hat, rod: p.rod }; }
+  // the owner also sees who was given what
+  card(p, to) { return { n: p.n, tag: p.tag, name: p.name, fur: p.fur, hat: p.hat, rod: p.rod, badge: p.badge, ...(to.owner ? { given: p.given } : {}) }; }
   // somebody you blocked stays on your list, so you can unblock them. Somebody who blocked you looks like they left.
-  show(to, p) { this.send(to.ws, p.blocks.includes(to.tag) ? { t: 'bye', n: p.n } : { t: 'add', p: this.card(p) }); }
+  show(to, p) { this.send(to.ws, p.blocks.includes(to.tag) ? { t: 'bye', n: p.n } : { t: 'add', p: this.card(p, to) }); }
   end(ws, why) { const p = ws.deserializeAttachment() || {}; this.send(ws, { t: 'no', why }); this.leave(ws); ws.serializeAttachment({ ...p, gone: true }); try { ws.close(4000, why); } catch {} }
   leave(ws) { const p = ws.deserializeAttachment(); if (!p || p.gone) return; ws.serializeAttachment({ ...p, gone: true }); this.pose.delete(p.n); if (p.tag) { this.tell({ t: 'bye', n: p.n }); this.out(p.n); } }
 
@@ -69,25 +70,32 @@ export class Room extends DurableObject {
     if (m.t === 'fish') return this.fish(me, m, r);
     if (m.t === 'start') return this.start(me, m.m);
     if (m.t === 'quit') return this.out(p.n, true);
+    // dock guards can kick, but not each other and never the owner. The list is asked every time, so taking the badge away works at once
+    if (m.t === 'kick' && !p.owner && goodTag(m.tag)) { if (m.tag !== p.tag && (await this.desk().badges(p.tag)).includes('guard') && !(await this.desk().badges(m.tag)).includes('guard')) await this.kick(m.tag); return; }
     if (!p.owner) return;              // only the owner gets past here
+    if (m.t === 'give' && goodTag(m.tag) && m.tag !== p.tag && GIVEN.includes(m.badge)) { const q = this.here().find(q => q.tag === m.tag); if (m.on && !q) return; await this.desk().give(m.tag, m.badge, !!m.on, q?.name); await this.given(m.tag); return this.send(ws, { t: 'desk', ...await this.desk().list() }); }
+    if (m.t === 'endfirst') { await this.desk().endFirst(); return this.send(ws, { t: 'desk', ...await this.desk().list() }); }
     if (m.t === 'kick' && goodTag(m.tag)) return this.kick(m.tag);
     if (m.t === 'ban' && goodTag(m.tag) && m.tag !== p.tag) { const q = this.here().find(q => q.tag === m.tag); const rooms = await this.desk().ban(m.tag, q?.name || null); await this.kick(m.tag); for (const c of rooms) if (c !== this.code) await this.env.ROOM.get(this.env.ROOM.idFromName(c)).kick(m.tag); return this.send(ws, { t: 'desk', ...await this.desk().list() }); }
     if (m.t === 'unban' && goodTag(m.tag)) { await this.desk().unban(m.tag); return this.send(ws, { t: 'desk', ...await this.desk().list() }); }
     if (m.t === 'desk') return this.send(ws, { t: 'desk', ...await this.desk().list() });
   }
+  // somebody's badges changed: tell them, and show everybody
+  async given(tag) { const l = await this.desk().badges(tag), q = this.here().find(q => q.tag === tag); if (!q) return; const { ws, ...p } = q; p.given = l; if (!mayWear(p.badge, p.owner, l)) p.badge = 'none'; this.keep(ws, p); this.send(ws, { t: 'given', given: l }); for (const o of this.here()) if (o.tag !== tag) this.show(o, { ws, ...p }); }
   desk() { return this.env.DESK.get(this.env.DESK.idFromName('desk')); }
-  looks(p, m) { if (!goodName(m.name) || !goodFur(m.fur)) return false; p.name = m.name; p.fur = m.fur.map(v => +v.toFixed(3)); p.hat = HATS.includes(m.hat) ? m.hat : 'none'; p.rod = [0, 1, 2, 3, 4].includes(m.rod) ? m.rod : 0; return true; }
+  looks(p, m) { if (!goodName(m.name) || !goodFur(m.fur)) return false; p.name = m.name; p.fur = m.fur.map(v => +v.toFixed(3)); p.hat = HATS.includes(m.hat) ? m.hat : 'none'; p.rod = [0, 1, 2, 3, 4].includes(m.rod) ? m.rod : 0; p.badge = mayWear(m.badge, !!p.owner, p.given || []) ? m.badge : 'none'; return true; }
   async hello(ws, p, m) {
-    if (!/^[0-9a-f]{32}$/.test(m.id) || !this.looks(p, m)) return this.end(ws, 'BAD MESSAGE');
+    if (typeof m.id !== 'string' || !/^[0-9a-f]{32}$/.test(m.id) || !this.looks(p, m)) return this.end(ws, 'BAD MESSAGE');
     const tag = (await hash(m.id)).slice(0, 16); let owner = false;
     if (m.key) { const k = this.env.OWNER_KEY; owner = typeof m.key === 'string' && typeof k === 'string' && k.length >= 12 && await hash('k' + m.key) === await hash('k' + k); if (!owner) await new Promise(r => setTimeout(r, 1000)); }
     if (!owner && await this.desk().banned(tag)) return this.end(ws, 'YOU ARE BANNED');
+    const given = await this.desk().badges(tag);
     if (ws.deserializeAttachment()?.gone) return;
     if (!owner && this.kicked.includes(tag)) return this.end(ws, 'YOU WERE KICKED FROM THIS ROOM');
     for (const q of this.here()) if (q.tag === tag) this.end(q.ws, 'YOU JOINED FROM SOMEWHERE ELSE');
     const others = this.here(); if (others.length >= FULL) return this.end(ws, 'THE ROOM IS FULL');
-    p.tag = tag; p.owner = owner; p.at = Date.now(); p.blocks = (Array.isArray(m.blocks) ? m.blocks : []).filter(goodTag).slice(-40); p.n = 1; while (others.some(q => q.n === p.n)) p.n++; this.keep(ws, p);
-    const me = { ws, ...p }; this.send(ws, { t: 'in', code: this.code, n: p.n, owner, badKey: !!m.key && !owner, night: this.night }); for (const q of others) { this.show(me, q); this.show(q, me); }
+    p.tag = tag; p.owner = owner; p.given = given; this.looks(p, m); p.at = Date.now(); p.blocks = (Array.isArray(m.blocks) ? m.blocks : []).filter(goodTag).slice(-40); p.n = 1; while (others.some(q => q.n === p.n)) p.n++; this.keep(ws, p);
+    const me = { ws, ...p }; this.send(ws, { t: 'in', code: this.code, n: p.n, owner, badKey: !!m.key && !owner, given, night: this.night }); for (const q of others) { this.show(me, q); this.show(q, me); }
   }
 
   // ---------- moving ----------
@@ -139,5 +147,9 @@ export class Desk extends DurableObject {
   async alarm() { const l = await this.reports(); await this.ctx.storage.put('reports', l); if (l.length) await this.ctx.storage.setAlarm(Date.now() + DAY); } // reports are deleted after 30 days
   async ban(tag, name) { const l = (await this.reports()).filter(r => r.tag === tag); await this.ctx.storage.put('ban:' + tag, { name: name || l[0]?.name || null, when: Date.now() }); return [...new Set(l.map(r => r.room))]; }
   async unban(tag) { await this.ctx.storage.delete('ban:' + tag); }
-  async list() { const b = await this.ctx.storage.list({ prefix: 'ban:', limit: 200 }); return { reports: (await this.reports()).slice(0, 60), bans: [...b].map(([k, v]) => ({ tag: k.slice(4), name: v.name })).slice(0, 60) }; }
+  // badges the owner gave out
+  async badges(tag) { return (await this.ctx.storage.get('badge:' + tag))?.list || []; }
+  async give(tag, id, on, name) { const k = 'badge:' + tag, old = await this.ctx.storage.get(k), list = (old?.list || []).filter(b => b !== id); if (on && old?.list.includes(id)) return; if (on && id === 'first' && await this.ctx.storage.get('ended')) return; if (on) list.push(id); if (list.length) await this.ctx.storage.put(k, { list, name: name || old?.name || null }); else await this.ctx.storage.delete(k); }
+  async endFirst() { await this.ctx.storage.put('ended', true); } // there is no way back, on purpose
+  async list() { const b = await this.ctx.storage.list({ prefix: 'ban:', limit: 200 }), g = await this.ctx.storage.list({ prefix: 'badge:', limit: 300 }); return { ended: !!await this.ctx.storage.get('ended'), badges: [...g].flatMap(([k, v]) => v.list.map(badge => ({ tag: k.slice(6), name: v.name, badge }))), reports: (await this.reports()).slice(0, 60), bans: [...b].map(([k, v]) => ({ tag: k.slice(4), name: v.name })).slice(0, 60) }; }
 }

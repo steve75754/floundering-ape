@@ -7,6 +7,8 @@ import { S, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
 import { ruleLines, wrap } from './rules.js';
 import { blocky, boards, fit as fitText } from './retro.js';
 import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, nameText, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
+import { badgeMesh, badgeNight } from './badges.js';
+import { badge, mayWear, earned } from './shared.js';
 import { Net } from './net.js';
 import { Friends } from './friends.js';
 import { sfx, wake, ambient, volume } from './sound.js';
@@ -24,11 +26,11 @@ const fit = () => { if (renderer.xr.isPresenting) return; renderer.setSize(inner
 addEventListener('resize', fit); fit();
 
 // ---------- saved progress ----------
-const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false, name: null, fur: null, set: null, id: null, blocks: [], agreed: false };
+const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false, name: null, fur: null, set: null, id: null, blocks: [], agreed: false, badge: 'none', given: [], owner: false, wet: false, yanks: 0 };
 try { Object.assign(save, JSON.parse(localStorage.getItem('monkey-lake') || '{}')); } catch {}
 if (!goodName(save.name)) save.name = randomName(); if (!goodFur(save.fur)) save.fur = furFrom(FUR); save.set = goodSettings(save.set); volume(save.set.volume);
 if (!/^[0-9a-f]{32}$/.test(save.id)) save.id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); // a random number, so a room knows you when you come back
-if (!Array.isArray(save.blocks)) save.blocks = [];
+if (!Array.isArray(save.blocks)) save.blocks = []; if (!Array.isArray(save.given)) save.given = []; if (!badge(save.badge)) save.badge = 'none'; save.yanks = Math.max(0, save.yanks | 0);
 const store = () => { try { localStorage.setItem('monkey-lake', JSON.stringify(save)); } catch {} drawInfo(); };
 
 // ---------- text panels ----------
@@ -81,10 +83,12 @@ const makeBob = () => merge([paint('wet', S(2), 0xb5452f, at(0, 0, 0, .065)), pa
 let trophy = null, trophyT = 0, trophyHand = 1;
 const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x08303f, transparent: true, opacity: .55, depthWrite: false })); scene.add(shade);
 
+let had = null; // says so when a badge is earned
+function badges() { const e = earned(save); for (const k in e) if (e[k] && had && !had[k]) { say(`You earned the ${badge(k).name} badge! Put it on at the computer`, 7); sfx.win(); pc.stale = true; } had = e; }
 function land(f, hand) {
   save.bag.push({ name: f.name, kg: f.kg, value: f.value }); const fresh = !save.seen[f.name]; save.seen[f.name] = Math.max(save.seen[f.name] || 0, f.kg); if (f.sly) moveLair(); modes.caught(f); net.act('fish', { name: f.name, kg: f.kg });
   trophy?.removeFromParent(); trophy = makeFish(f); trophyT = 4; trophyHand = hand; scene.add(trophy);
-  say(`${fresh ? 'New fish! ' : ''}${f.name}, ${f.kg.toFixed(1)} kg, worth ${f.value}`, 4.5); sfx.win(); buzz(hand, 1, 200); store();
+  say(`${fresh ? 'New fish! ' : ''}${f.name}, ${f.kg.toFixed(1)} kg, worth ${f.value}`, 4.5); sfx.win(); buzz(hand, 1, 200); badges(); store();
 }
 const fishing = new Fishing((e, f) => {
   if (e === 'cast') sfx.cast(); if (e === 'plop') { sfx.plop(); say('Wait for a bite...', 2); } if (e === 'miss') say('Aim for the water!');
@@ -93,7 +97,7 @@ const fishing = new Fishing((e, f) => {
   if (e === 'fight') { say("It's fighting! Stop reeling!", 1.6); buzz(1, .7, 200); } if (e === 'calm') say('Reel!', 1.5);
   if (e === 'warn') { sfx.warn(); buzz(0, 1, 500); buzz(1, 1, 500); say(xr() ? 'GRAB SOMETHING with your left hand!' : touch ? 'Press HOLD ON near a tree, rock or the dock!' : 'HOLD E next to a tree, rock or the dock!', 1.7); }
   if (e === 'surge') { sfx.splash(); say(player.holding ? "It's pulling! Keep holding on!" : 'It has got you!', 2.1); }
-  if (e === 'snap') { sfx.snap(); buzz(1, 1, 200); say('Snap! The line broke. Ease off when it fights'); } if (e === 'yanked') { sfx.splash(); say('Yanked into the lake! Hold on next time', 4); }
+  if (e === 'snap') { sfx.snap(); buzz(1, 1, 200); say('Snap! The line broke. Ease off when it fights'); } if (e === 'yanked') { sfx.splash(); say('Yanked into the lake! Hold on next time', 4); save.yanks++; pc.stale = true; badges(); store(); }
   if (e === 'far') say('Too far away. The line came loose'); if (e === 'in') say('Reeled in. Cast again!', 2); if (e === 'caught') land(f, 1);
 });
 
@@ -106,7 +110,7 @@ const swimmers = Array.from({ length: 16 }, (_, i) => {
 }).concat(FAR.map(([x, z, zone], i) => { const s = { home: new V(x, 0, z), zone, r: 1.2, a: i, sp: .6, gone: 0, scare: 0 }; spawnSwimmer(s); return s; }));
 function spawnSwimmer(s) { let f; do f = pick(s.zone); while (f.pull); s.fish = f; s.mesh?.removeFromParent(); s.mesh = makeFish(f); scene.add(s.mesh); }
 function grabFish(p, i, reach) {
-  for (const s of swimmers) if (!s.gone && s.mesh.position.distanceTo(p) < reach) { s.gone = 15; s.mesh.visible = false; sfx.splash(); land(s.fish, i); return true; }
+  for (const s of swimmers) if (!s.gone && s.mesh.position.distanceTo(p) < reach) { s.gone = 15; s.mesh.visible = false; sfx.splash(); save.wet = true; land(s.fish, i); return true; }
 }
 
 // the hidden flounder, and the bubbles that give it away
@@ -179,15 +183,16 @@ const wallFish = []; museum = () => FISH.forEach((f, i) => {
 // ---------- the computer ----------
 const PC = world.places.computer, PCW = 1.5, KEY = [PH + 50, PH + 190], PCH = PCW * PH / PW; let doll, dyed = 0, saveSoon = 1, drawnAt = 0;
 function recolor() { const c = furHex(save.fur); for (const m of [...hands, ...arms, body, twin, doll]) if (m) dye(m, FUR, c); dyed = 0; } // the mirror's hands share these, so they change too
-const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed = 1; if (what === 'set') volume(save.set.volume); });
+const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed = 1; if (what === 'badge') pinUp(); if (what === 'set') volume(save.set.volume); });
 
 // ---------- playing together ----------
-const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
+const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
 const friends = new Friends(scene, { hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
 const ownerKey = () => { try { return localStorage.getItem('ape-owner') || undefined; } catch {} };
 const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey() }; }, on: (e, m) => {
   const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40] };
-  if (e === 'in') { modes.stop(true); pc.code = ''; pc.view = null; say(m.badKey ? 'In the room. The owner key is wrong' : `You are in room ${net.code}`, 4); sfx.win(); if (net.made) net.act('night', { on: save.night }); else if (m.night !== save.night) setNight(m.night); net.made = false; }
+  if (e === 'in') { modes.stop(true); pc.code = ''; pc.view = null; say(m.badKey ? 'In the room. The owner key is wrong' : `You are in room ${net.code}`, 4); sfx.win(); if (net.made) net.act('night', { on: save.night }); else if (m.night !== save.night) setNight(m.night); net.made = false; save.owner = net.owner; gotBadges(); }
+  if (e === 'given') { gotBadges(); for (const b of m.fresh) { say(`The owner gave you the ${badge(b).name} badge`, 6); sfx.win(); } }
   if (e === 'came') { friends.add(m); if (!quiet) { say(`${nameText(m.name)} is here`); sfx.tap(.5); } } if (e === 'changed') friends.add(m); if (e === 'gone') { friends.remove(m); if (!quiet) say(`${nameText(m.name)} left`); }
   if (e === 'left') { friends.clear(); pc.view = null; pc.note = m || ''; say(m || 'You left the room', 4); } if (e === 'say') say(m);
   if (e === 'fish' && !save.blocks.includes(m.p.tag) && !muted.has(m.p.tag)) say(`${nameText(m.p.name)} caught a ${m.name}, ${m.kg.toFixed(1)} kg`);
@@ -197,12 +202,14 @@ const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JS
   if (e === 'end') { const i = m.rank.findIndex(q => q[0] === net.n), n = m.rank.length; if (i < 0 || n < 2) { if (i >= 0) say('Game over'); } else { const won = m.m === 'tag' ? (i < n - 1 ? 60 : 0) : m.m === 'race' && m.rank[i][1] === null || m.m === 'derby' && !m.rank[i][1] ? 0 : COINS[m.m][i] || 0; say(`You came number ${i + 1} of ${n}${won ? `. +${won} coins` : ''}`, 6); if (won) { save.coins += won; sfx.win(); store(); } } }
   roomSync();
 } });
-function roomSync() { pc.room = { code: net.code, busy: net.state === 'joining', owner: net.owner, desk: net.desk, players: [...net.players.values()].map(p => ({ id: p.tag, name: p.name, blocked: save.blocks.includes(p.tag), muted: muted.has(p.tag) })) }; pc.stale = true; }
+// the server decides which given badges are yours
+function gotBadges() { if (net.given) save.given = net.given; if (badge(save.badge)?.kind !== 'earned' && save.badge !== 'none' && !mayWear(save.badge, save.owner, save.given)) { save.badge = 'none'; pinUp(); } store(); }
+function roomSync() { pc.room = { guard: !!net.given?.includes('guard'), badges: !!net.given, code: net.code, busy: net.state === 'joining', owner: net.owner, desk: net.desk, players: [...net.players.values()].map(p => ({ id: p.tag, name: p.name, blocked: save.blocks.includes(p.tag), muted: muted.has(p.tag), given: p.given })) }; pc.stale = true; }
 function stopGame() { if (net.game?.mine) net.act('quit'); else modes.stop(); }
 function block(tag, on) { save.blocks = save.blocks.filter(t => t !== tag); if (on) save.blocks.push(tag); net.act('block', { tag, on }); store(); }
 if (net.ready) pc.online = (what, d) => {
   if (what === 'make') { net.made = true; net.make(); } if (what === 'join') { net.made = false; net.join(d); } if (what === 'leave') net.leave(); if (what === 'mute') d.on ? muted.add(d.id) : muted.delete(d.id); if (what === 'block') block(d.id, d.on);
-  if (what === 'report') { net.act('report', { tag: d.id, why: d.why }); block(d.id, true); } if (['kick', 'ban', 'unban'].includes(what)) net.act(what, { tag: d.id }); if (what === 'desk') net.act('desk'); roomSync();
+  if (what === 'report') { net.act('report', { tag: d.id, why: d.why }); block(d.id, true); } if (['kick', 'ban', 'unban'].includes(what)) net.act(what, { tag: d.id }); if (what === 'give') net.act('give', { tag: d.id, badge: d.badge, on: d.on }); if (what === 'desk' || what === 'endfirst') net.act(what); roomSync();
 };
 function together(dt, look) {
   if (!net.inside) return; const H = player.head;
@@ -212,21 +219,21 @@ function together(dt, look) {
   if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { pushT = 1; player.vel.addScaledVector(d, xr() ? 3.6 : 5); player.vel.y += 2.2; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
 }
 const pcScreen = panel(PW, PH, PCW); pcScreen.position.set(PC.x, PC.y, PC.z); pcScreen.rotation.y = PC.yaw; scene.add(pcScreen);
-const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.28, .17, .14), 0xb39a7c)]), l = panel(256, 150, .265); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - 2) * .3, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
+const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.235, .17, .14), 0xb39a7c)]), l = panel(216, 150, .222); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - (TABS.length - 1) / 2) * 1.5 / TABS.length, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
 function drawKeys() { pcKeys.forEach((g, i) => g.l.draw((x, w, h) => { const on = pc.tab === i; x.fillStyle = on ? '#b3a272' : '#4a463c'; x.fillRect(6, 6, w - 12, h - 12); fitText(x, TABS[i], w / 2, h / 2, w - 16, 5, on ? '#1d1813' : '#e6e0d0'); })); } drawKeys();
 // where a point is on the computer: pixels across and down, and how far in front of the glass
 function pcSpot(p) { const c = Math.cos(PC.yaw), s = Math.sin(PC.yaw), x = p.x - PC.x, z = p.z - PC.z; return [((x * c - z * s) / PCW + .5) * PW, (.5 - (p.y - PC.y) / PCH) * PH, x * s + z * c]; }
 function pcTouch(x, y) { // returns the slider being held, if it is one
-  if (y > PH + 20) { const i = Math.floor(x / PW * 5); if (i < 0 || i > 4 || y < KEY[0] || y > KEY[1]) return null; if (i !== pc.tab) { pc.open(i); drawKeys(); } sfx.tap(.4); return null; }
+  if (y > PH + 20) { const i = Math.floor(x / PW * TABS.length); if (i < 0 || i >= TABS.length || y < KEY[0] || y > KEY[1]) return null; if (i !== pc.tab) { pc.open(i); drawKeys(); } sfx.tap(.4); return null; }
   const w = pc.at(x, y); if (!w) return null; if (w.t === 'slider') { pc.slide(w.id, x); return w.id; } pc.press(w.id); sfx.tap(.4); return null;
 }
 const pcHand = [{}, {}];
 function runComputer(dt, now) {
-  const on = player.head.distanceTo(pcScreen.position) < 9; pcScreen.visible = on; doll.visible = on && pc.tab === 2;
+  const on = player.head.distanceTo(pcScreen.position) < 9; pcScreen.visible = on; doll.visible = on && (pc.tab === 2 || pc.tab === 5);
   if (on && xr()) player.hands.forEach((h, i) => {
     const q = pcHand[i]; if (!h.last) { q.in = false; return; } const [x, y, d] = pcSpot(h.last), over = x > -20 && x < PW + 20 && y > -20 && y < KEY[1];
     if (!over || d > .18 || d < -.3) { q.in = false; q.slide = null; q.key = null; return; }
-    if (!q.in && d < .13) { q.in = true; if (now - (q.t || 0) > 160) { q.t = now; q.slide = pcTouch(x, y); q.key = y > KEY[0] ? Math.floor(x / PW * 5) : null; buzz(i, .5, 40); } } else if (q.slide) pc.slide(q.slide, x);
+    if (!q.in && d < .13) { q.in = true; if (now - (q.t || 0) > 160) { q.t = now; q.slide = pcTouch(x, y); q.key = y > KEY[0] ? Math.floor(x / PW * TABS.length) : null; buzz(i, .5, 40); } } else if (q.slide) pc.slide(q.slide, x);
   }); else pcHand.forEach(q => q.in = false);
   if (on) pcKeys.forEach((g, i) => g.position.z += ((pcHand.some(q => q.in && q.key === i) ? -.03 : pc.tab === i ? 0 : .02) - g.position.z) * .3);
   if (dyed) recolor(); if (on && pc.stale && now - drawnAt > 70) { drawnAt = now; pcScreen.draw(x => pc.draw(x)); }
@@ -253,7 +260,8 @@ function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, 
 
 // ---------- the magic mirror: really a second monkey in a hidden room, copying you ----------
 let twin, twinHands = [], twinArms = []; const MIR = world.places.mirror;
-function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); }
+function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); pinUp(); }
+let pins = []; function pinUp() { pins.forEach(p => p.removeFromParent()); pins = [twin, doll].map(m => { const p = badgeMesh(save.badge); if (p) m.add(p); return p; }).filter(Boolean); }
 
 // ---------- game modes ----------
 const modes = new Modes({ say: (t, s) => say(t, s), win: c => { save.coins += c; store(); }, sound: n => sfx[n]?.(), best: save.best });
@@ -263,7 +271,7 @@ const beam = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true)
 const board = panel(800, 190, .72); board.material.depthTest = false; board.renderOrder = 9; board.visible = false; scene.add(board); let lastBoard = '';
 
 // ---------- day and night, fire, fireflies ----------
-function setNight(on) { save.night = perks.night = on; scene.fog.color.copy(world.night(on)); stars.visible = on; }
+function setNight(on) { save.night = perks.night = on; badgeNight(on); scene.fog.color.copy(world.night(on)); stars.visible = on; }
 const bellMesh = merge([paint('grass', new THREE.CylinderGeometry(.16, .36, .55, 10, 1, true).translate(0, -.1, 0), 0x9a8450), paint('wet', S(1), 0x9a8450, at(0, .17, 0, .165, .1, .165)), paint('wet', S(1), 0x5a5040, at(0, -.36, 0, .08))]); bellMesh.position.copy(world.places.bell); scene.add(bellMesh); let ring = 0, bellNear = false;
 function ringBell() { if (ring > .5) return; ring = 2.5; sfx.bell(); setNight(!save.night); net.act('night', { on: save.night }); store(); say(save.night ? 'Night. Different fish are out now' : 'Day', 3.5); }
 const dots = (list, size, color) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size, color, fog: false })); scene.add(p); return p; };
@@ -271,7 +279,7 @@ const [fx, fz, fr] = [63, 4, 18], flyHome = Array.from({ length: 90 }, (_, i) =>
 const stars = dots(Array.from({ length: 420 }, () => { const a = Math.random() * 6.283, y = .1 + Math.random() * .88, r = Math.sqrt(1 - y * y); return [Math.cos(a) * r * 215, y * 215, Math.sin(a) * r * 215]; }), .9, 0xc8ccd8); stars.frustumCulled = false;
 const flies = dots(flyHome, .035, 0xc9cf7a); flies.frustumCulled = false;
 const flames = world.places.fires.flatMap(([x, y, z]) => [0xb5582a, 0xcf8a38, 0xe0c470].map((c, i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(.34 - i * .09, 1 - i * .24, 5).translate(0, .5 - i * .12, 0), new THREE.MeshBasicMaterial({ color: c, depthWrite: !i })); m.position.set(x, y, z); m.renderOrder = i; scene.add(m); return m; }));
-dress();
+dress(); badges();
 // everything small that isn't part of the scenery, updated once a frame
 let beat = 0;
 function life(now, dt, look, side) {

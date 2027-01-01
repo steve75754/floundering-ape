@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { nameText } from './shared.js';
 import { fit } from './retro.js';
+import { badgeMesh } from './badges.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0), a = new V(), b = new V(), tilt = new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), .45), q = new THREE.Quaternion();
 
 export class Friends {
@@ -9,10 +10,10 @@ export class Friends {
   constructor(scene, parts) { this.scene = scene; this.parts = parts; this.all = new Map(); }
   add(p) {
     this.remove(p); const P = this.parts, hands = [P.hand(0), P.hand(1)], arms = [P.arm(), P.arm()], body = P.body(p.hat), rod = P.rod(p.rod), bob = P.bobber(), tag = P.panel(512, 64, .9), root = new THREE.Group();
-    for (const m of [...hands, ...arms, body]) P.dye(m, p.fur); const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0xffffff })); line.frustumCulled = false;
+    for (const m of [...hands, ...arms, body]) P.dye(m, p.fur); const pin = badgeMesh(p.badge); if (pin) body.add(pin); const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0xffffff })); line.frustumCulled = false;
     root.add(...hands, ...arms, body, rod, bob, line, tag); root.visible = false; this.scene.add(root); this.all.set(p.n, { p, root, hands, arms, body, rod, bob, line, tag, now: null, text: '', speed: [new V(), new V()] });
   }
-  remove(p) { const f = this.all.get(p.n); if (!f) return; f.root.removeFromParent(); f.root.traverse(m => { m.geometry?.dispose(); if (m.material?.map && m === f.tag) { m.material.map.dispose(); m.material.dispose(); } }); this.all.delete(p.n); }
+  remove(p) { const f = this.all.get(p.n); if (!f) return; f.root.removeFromParent(); f.root.traverse(m => { if (!m.material?.alphaTest) m.geometry?.dispose(); if (m.material?.map && m === f.tag) { m.material.map.dispose(); m.material.dispose(); } }); this.all.delete(p.n); }
   clear() { for (const f of [...this.all.values()]) this.remove(f.p); }
   // hide(p): should this player be invisible to you? it: number of the player who is it
   update(dt, eye, hide, it) {

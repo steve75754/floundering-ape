@@ -44,3 +44,11 @@ The room server is in `server/`, and `wrangler.jsonc` tells Cloudflare how to ru
 - Three different reports kick. Two do not.
 - Someone without the owner key cannot kick or ban, even with a changed copy of the game.
 - Blocked players stay hidden after leaving and coming back.
+
+## Badges
+
+- LAKE OWNER only works with the owner key. DOCK GUARD, BIG CATCH and FIRST CAST are handed out by the owner in PLAYERS. The server keeps that list and ignores anybody who claims one they were not given.
+- A dock guard can kick, but not ban, and cannot kick the owner or another guard. The server checks the list at every kick, so taking the badge back works at once.
+- FIRST CAST can be ended forever by the owner. After that nobody can get it again.
+- WET HANDS, YANKED, PHANTOM and FULL MUSEUM are counted by the player's own game. The server cannot check those, so they are only pictures and never give any power.
+- A badge belongs to one browser on one device. Clearing its data loses the badge.

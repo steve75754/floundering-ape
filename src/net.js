@@ -1,5 +1,5 @@
 // Talks to the room server. No drawing in here. Nothing happens until you make or join a room.
-import { goodName, goodFur, goodCode, nameText, HATS } from './shared.js';
+import { goodName, goodFur, goodCode, nameText, HATS, GIVEN, badge } from './shared.js';
 
 // Where the room server lives. Empty means playing together is switched off.
 export const SERVER = 'https://floundering-ape.flounderfounder.workers.dev';
@@ -8,7 +8,7 @@ const TRIES = 5, goodPose = d => Array.isArray(d) && d.length === 23 && d.every(
 export class Net {
   // me(): { id, name, fur, hat, rod, blocks, key }. on(what, details) is called when something happens.
   constructor({ url = SERVER, me, on = () => {}, Socket = globalThis.WebSocket }) { Object.assign(this, { url: url.replace(/\/$/, ''), me, on, Socket }); this.clear(); this.state = 'off'; this.tries = 0; }
-  clear() { this.code = null; this.n = 0; this.owner = false; this.players = new Map(); this.game = null; this.desk = null; }
+  clear() { this.code = null; this.n = 0; this.owner = false; this.players = new Map(); this.game = null; this.desk = null; this.given = null; }
   get ready() { return !!this.url; }
   get inside() { return this.state === 'in'; }
   make() { this.open('make'); }
@@ -32,8 +32,8 @@ export class Net {
   hear(m) {
     const p = this.players.get(m.n);
     if (m.t === 'no') this.why = String(m.why).slice(0, 60);
-    else if (m.t === 'in') { clearTimeout(this.slow); this.state = 'in'; this.tries = 0; this.code = goodCode(m.code) ? m.code : null; this.n = m.n; this.owner = !!m.owner; this.on('in', m); }
-    else if (m.t === 'add' && m.p && m.p.n !== this.n && goodName(m.p.name) && goodFur(m.p.fur)) { const q = m.p, o = this.players.get(q.n), fresh = !o || o.tag !== q.tag; if (o && fresh) this.on('gone', o); const r = { ...(fresh ? { pose: null } : o), n: q.n, tag: String(q.tag), name: q.name, fur: q.fur, hat: HATS.includes(q.hat) ? q.hat : 'none', rod: q.rod | 0 }; this.players.set(q.n, r); this.on(fresh ? 'came' : 'changed', r); }
+    else if (m.t === 'in') { clearTimeout(this.slow); this.state = 'in'; this.tries = 0; this.code = goodCode(m.code) ? m.code : null; this.n = m.n; this.owner = !!m.owner; this.given = Array.isArray(m.given) ? m.given.filter(b => GIVEN.includes(b)) : null; this.on('in', m); }
+    else if (m.t === 'add' && m.p && m.p.n !== this.n && goodName(m.p.name) && goodFur(m.p.fur)) { const q = m.p, o = this.players.get(q.n), fresh = !o || o.tag !== q.tag; if (o && fresh) this.on('gone', o); const r = { ...(fresh ? { pose: null } : o), n: q.n, tag: String(q.tag), name: q.name, fur: q.fur, hat: HATS.includes(q.hat) ? q.hat : 'none', rod: q.rod | 0, badge: badge(q.badge) ? q.badge : 'none', given: Array.isArray(q.given) ? q.given : [] }; this.players.set(q.n, r); this.on(fresh ? 'came' : 'changed', r); }
     else if (m.t === 'bye' && p) { this.players.delete(m.n); this.on('gone', p); }
     else if (m.t === 'p' && p && goodPose(m.d)) p.pose = m.d;
     else if (m.t === 'fish' && p) this.on('fish', { p, name: String(m.name).slice(0, 30), kg: +m.kg || 0 });
@@ -42,7 +42,8 @@ export class Net {
     else if (m.t === 'g') { const was = this.game; this.game = { m: m.m, on: m.on, left: m.left, it: m.it, r: m.r || {}, done: m.done || {}, mine: (m.r || {})[this.n] !== undefined }; if (m.on && !was?.on && this.game.mine) this.on('go', this.game); if (was && this.game.mine && m.m === 'race' && this.game.r[this.n] > (was.r[this.n] || 0)) this.on('ring'); if (m.it && was?.it !== m.it && m.it === this.n) this.on('it'); }
     else if (m.t === 'tag') this.on('tag', m); else if (m.t === 'out') { this.game = null; this.on('out'); }
     else if (m.t === 'end') { this.game = null; this.on('end', { m: m.m, rank: Array.isArray(m.rank) ? m.rank : [] }); }
-    else if (m.t === 'desk') { this.desk = { reports: m.reports || [], bans: m.bans || [] }; this.on('desk'); }
+    else if (m.t === 'desk') { this.desk = { reports: m.reports || [], bans: m.bans || [], badges: m.badges || [], ended: !!m.ended }; this.on('desk'); }
+    else if (m.t === 'given' && Array.isArray(m.given)) { const was = this.given || []; this.given = m.given.filter(b => GIVEN.includes(b)); this.on('given', { fresh: this.given.filter(b => !was.includes(b)) }); }
     else if (m.t === 'say') this.on('say', String(m.s).slice(0, 60));
   }
   // two lines for the scoreboard, or null

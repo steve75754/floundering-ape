@@ -2,10 +2,11 @@
 // what pressing does. It knows nothing about hands or 3D, so it can be tested without a headset.
 import { blocky, fit } from './retro.js';
 import { Color, SRGBColorSpace as SRGB } from 'three';
-import { FIRST, SECOND, KEYS, CODE, WHYS, near01, randomName, goodName, goodFur, nameText } from './shared.js';
+import { FIRST, SECOND, KEYS, CODE, WHYS, BADGES, GIVEN, YANKS, badge, mayWear, earned, near01, randomName, goodName, goodFur, nameText } from './shared.js';
+import { paintBadge } from './badges.js';
 import { ruleLines } from './rules.js';
 export * from './shared.js';
-export const W = 1024, H = 560, TABS = ['ROOM', 'NAME', 'COLOR', 'SETTINGS', 'PLAYERS'];
+export const W = 1024, H = 560, TABS = ['ROOM', 'NAME', 'COLOR', 'SETTINGS', 'PLAYERS', 'BADGES'];
 
 // Fur is three sliders from 0 to 1: color, strength, brightness. They stay inside faded, natural shades.
 const hsl = f => [f[0], f[1] * .7, .1 + f[2] * .65];
@@ -22,11 +23,13 @@ const wrap = (v, n) => ((v % n) + n) % n;
 export class Computer {
   // save: { name, fur, set, agreed }. changed(what) is called after every change. online(what, details) asks for something to happen in a room.
   constructor(save, changed = () => {}, online = null) { this.save = save; this.changed = changed; this.online = online; this.tab = 0; this.code = ''; this.note = ''; this.view = null; this.room = { code: null, players: [] }; this.stale = true; }
+  // the badges you can wear: earned ones from your save, the others as the server last said
+  has(b) { const s = this.save; return b.kind === 'earned' ? earned(s)[b.id] : mayWear(b.id, !!s.owner, s.given || []); }
   // everything on the current screen. Keys and sliders can be touched, text cannot.
   widgets() {
     const s = this.save, l = [], text = (t, x, y, px = 34, o = {}) => l.push({ t: 'text', text: t, x, y, px, ...o }), key = (id, label, x, y, w, h = 84, on = false, o = {}) => l.push({ t: 'key', id, label, x, y, w, h, on, ...o });
     const slider = (id, v, x, y, w, o = {}) => l.push({ t: 'slider', id, v, x, y, w, h: 84, ...o });
-    if (this.view) this.extra(text, key);
+    if (this.view) this.extra(text, key, l);
     else if (this.tab === 0 && this.room.code) {
       text('Your room code', W / 2, 124, 44); [...this.room.code].forEach((c, i) => l.push({ t: 'slot', x: 137 + i * 128, y: 166, w: 110, h: 120, label: c }));
       text('Only give it to friends you know', W / 2, 330, 34, { c: '#8f9a8c' }); text(`Players here: ${this.room.players.length + 1}`, W / 2, 388, 40); key('leave', 'Leave the room', 312, 440, 400, 90);
@@ -50,22 +53,28 @@ export class Computer {
       row(2, 'Volume'); slider('volume', q.volume, 372, 268, 420); text(`${Math.round(q.volume * 100)}%`, 902, 310, 32);
       row(3, 'Dark edges'); opts(3, 'edges', [[0, 'Off'], [1, 'Soft'], [2, 'Strong']], q.edges);
       row(4, 'Cannon flights'); opts(4, 'blink', [[false, 'See it'], [true, 'Dark']], q.blink);
+    } else if (this.tab === 5) {
+      BADGES.forEach((b, i) => { const has = this.has(b), on = has && s.badge === b.id; l.push({ t: 'badge', id: 'wear:' + b.id, badge: b.id, has, on, label: b.name, how: on ? 'WEARING IT' : has ? 'WEAR IT' : b.id === 'yanked' ? `PULLED IN ${Math.min(YANKS, s.yanks || 0)}/${YANKS}` : b.how, x: 24 + i % 4 * 246, y: 90 + (i >> 2) * 234, w: 238, h: 226 }); });
     } else {
-      const p = this.room.players, own = !!this.room.owner, B = own ? [[356, 122], [484, 134], [624, 130], [760, 108], [874, 118]] : [[356, 200], [566, 200], [776, 216]]; text(`${nameText(s.name)}  (${own ? 'owner' : 'you'})`, 40, 124, 34, { left: true, c: '#e0c060' }); if (own) key('desk:0', 'Reports', 776, 92, 216, 66);
-      p.slice(0, 5).forEach((q, i) => { const y = 172 + i * 76, b = (k, n, on) => key(`${k}:${q.id}`, n, B[k2[k]][0], y, B[k2[k]][1], 68, on), k2 = { mute: 0, block: 1, report: 2, kick: 3, ban: 4 }; text(nameText(q.name), 40, y + 34, 33, { left: true, c: q.blocked ? '#6b6f66' : undefined }); b('mute', q.muted ? 'Muted' : 'Mute', !!q.muted); b('block', q.blocked ? 'Blocked' : 'Block', !!q.blocked); b('report', 'Report'); if (own) { b('kick', 'Kick'); b('ban', 'Ban'); } });
+      const p = this.room.players, own = !!this.room.owner, guard = !own && !!this.room.guard, B = own ? [[356, 92], [454, 106], [566, 122], [694, 88], [788, 80], [874, 118]] : guard ? [[356, 140], [504, 156], [668, 166], [842, 150]] : [[356, 200], [566, 200], [776, 216]]; text(`${nameText(s.name)}  (${own ? 'owner' : guard ? 'dock guard' : 'you'})`, 40, 124, 34, { left: true, c: '#e0c060' }); if (own) key('desk:0', 'Reports', 776, 92, 216, 66);
+      p.slice(0, 5).forEach((q, i) => { const y = 172 + i * 76, b = (k, n, on) => key(`${k}:${q.id}`, n, B[k2[k]][0], y, B[k2[k]][1], 68, on), k2 = { mute: 0, block: 1, report: 2, kick: 3, ban: 4, badge: 5 }; text(nameText(q.name), 40, y + 34, 33, { left: true, c: q.blocked ? '#6b6f66' : undefined }); b('mute', q.muted ? 'Muted' : 'Mute', !!q.muted); b('block', q.blocked ? 'Blocked' : 'Block', !!q.blocked); b('report', 'Report'); if (own || guard) b('kick', 'Kick'); if (own) { b('ban', 'Ban'); if (this.room.badges) b('badge', 'Badge', !!q.given?.length); } });
       if (!p.length) { text('Nobody else is here yet', W / 2, 290, 42); text('Friends in your room show up here', W / 2, 360, 32, { c: '#8f9a8c' }); }
     }
     return l;
   }
   // screens that open on top of a tab: the rules, reporting somebody, "are you sure", and the owner's list
-  extra(text, key) {
+  extra(text, key, l) {
     const v = this.view;
     if (v.is === 'rules') { ruleLines(54).forEach((t, i) => text(t, 26, 108 + i * 38, 33, { left: true })); key('agree', 'I will follow the rules', 32, 460, 640, 84); key('back', 'Back', 692, 460, 300, 84); }
     else if (v.is === 'report') { text(`Report ${nameText(v.name)}`, W / 2, 124, 44, { c: '#e0c060' }); text('What did they do?', W / 2, 184, 34); WHYS.forEach((y, i) => key('why:' + i, y, 112 + (i % 2) * 410, 226 + (i >> 1) * 104, 390, 92)); key('back', 'Back', 362, 456, 300, 84); }
     else if (v.is === 'sure') { text('Are you sure?', W / 2, 160, 66, { c: '#e0c060' }); text(v.text, W / 2, 250, 44); if (v.more) text(v.more, W / 2, 310, 34, { c: '#8f9a8c' }); key('yes', 'Yes', 112, 380, 390, 110); key('back', 'No', 522, 380, 390, 110); }
-    else if (v.is === 'desk') {
-      const d = this.room.desk, bans = v.bans, l = d ? (bans ? d.bans : d.reports) : [], n = 4, at = Math.min(v.at, Math.max(0, Math.ceil(l.length / n) - 1)); key('desk:0', 'Reports', 32, 92, 300, 66, !bans); key('desk:1', 'Bans', 346, 92, 300, 66, bans); key('back', 'Back', 776, 92, 216, 66);
-      if (!l.length) text(d ? 'The list is empty' : 'Loading...', W / 2, 310, 42); l.slice(at * n, at * n + n).forEach((r, i) => { const y = 176 + i * 74; text(nameText(r.name), 40, y + 33, 33, { left: true }); if (!bans) text(`${r.why} ${r.room}`, 400, y + 33, 33, { left: true }); key(`${bans ? 'unban' : 'rban'}:${r.tag}:${i}`, bans ? 'Unban' : 'Ban', 776, y, 216, 66); });
+    else if (v.is === 'give') {
+      const q = this.room.players.find(q => q.id === v.id), d = this.room.desk; text(`Badges for ${nameText(v.name)}`, W / 2, 118, 40, { c: '#e0c060' });
+      GIVEN.forEach((id, i) => { const b = badge(id), has = !!q?.given?.includes(id), end = id === 'first' && d?.ended && !has; l.push({ t: 'badge', id: end ? undefined : 'give:' + id, badge: id, has: !end, on: has, label: b.name, how: !q ? 'THEY LEFT' : has ? 'TAKE IT BACK' : end ? 'ENDED FOREVER' : 'GIVE IT', x: 124 + i * 262, y: 158, w: 250, h: 236 }); });
+      text('A dock guard can kick people, but not ban', W / 2, 424, 30, { c: '#8f9a8c' }); if (d && !d.ended) key('endfirst', 'End FIRST CAST forever', 32, 460, 640, 84); key('back', 'Back', 692, 460, 300, 84);
+    } else if (v.is === 'desk') {
+      const d = this.room.desk, bans = v.bans === 1, who = v.bans === 2, l = d ? (who ? d.badges || [] : bans ? d.bans : d.reports) : [], n = 4, at = Math.min(v.at, Math.max(0, Math.ceil(l.length / n) - 1)); key('desk:0', 'Reports', 32, 92, 230, 66, !bans && !who); key('desk:1', 'Bans', 272, 92, 180, 66, bans); if (this.room.badges) key('desk:2', 'Badges', 462, 92, 230, 66, who); key('back', 'Back', 776, 92, 216, 66);
+      if (!l.length) text(d ? 'The list is empty' : 'Loading...', W / 2, 310, 42); l.slice(at * n, at * n + n).forEach((r, i) => { const y = 176 + i * 74; text(nameText(r.name), 40, y + 33, 33, { left: true }); if (who) { text(badge(r.badge)?.name || '', 430, y + 33, 33, { left: true }); return key(`take:${r.tag}:${r.badge}`, 'Take back', 776, y, 216, 66); } if (!bans) text(`${r.why} ${r.room}`, 400, y + 33, 33, { left: true }); key(`${bans ? 'unban' : 'rban'}:${r.tag}:${i}`, bans ? 'Unban' : 'Ban', 776, y, 216, 66); });
       if (at > 0) key('page:-1', 'Newer', 32, 478, 300, 70); if ((at + 1) * n < l.length) key('page:1', 'Older', 346, 478, 300, 70);
     }
   }
@@ -74,7 +83,7 @@ export class Computer {
   open(i) { this.tab = i; this.note = ''; this.view = null; this.stale = true; }
   slide(id, x) { const w = this.widgets().find(q => q.id === id); if (w?.t !== 'slider') return; const v = Math.max(0, Math.min(1, (x - w.x - 24) / (w.w - 48))), s = this.save; if (id[0] === 'f') { if (s.fur[+id[1]] === v) return; s.fur[+id[1]] = v; this.changed('fur'); } else { if (s.set[id] === v) return; s.set[id] = v; this.changed('set'); } this.stale = true; }
   press(id) {
-    const s = this.save, [k, v] = id.split(':'), them = this.room.players.find(q => String(q.id) === v), ask = (w, d) => this.online?.(w, d); this.note = ''; this.stale = true;
+    const s = this.save, [k, v, v2] = id.split(':'), them = this.room.players.find(q => String(q.id) === v), ask = (w, d) => this.online?.(w, d); this.note = ''; this.stale = true;
     if (/^k.$/.test(id)) { if (this.code.length < CODE) this.code += id[1]; }
     else if (k === 'del') this.code = this.code.slice(0, -1);
     else if (k === 'join' || k === 'make') {
@@ -88,8 +97,15 @@ export class Computer {
     else if ((k === 'kick' || k === 'ban') && them) this.view = { is: 'sure', text: `${k === 'kick' ? 'Kick' : 'Ban'} ${nameText(them.name)}`, more: k === 'kick' ? 'They cannot come back to this room' : 'They cannot join any room', run: [k, { id: them.id }] };
     else if (k === 'rban') { const q = this.room.desk?.reports.find(r => r.tag === v); if (q) this.view = { is: 'sure', text: `Ban ${nameText(q.name)}`, more: 'They cannot join any room', back: this.view, run: ['ban', { id: v }] }; }
     else if (k === 'unban') ask('unban', { id: v });
-    else if (k === 'yes' && this.view?.run) { const [w, d] = this.view.run; this.view = this.view.back?.is === 'desk' ? this.view.back : null; ask(w, d); if (w === 'report') this.note = 'Reported. Thank you'; }
-    else if (k === 'desk') { this.view = { is: 'desk', bans: v === '1', at: 0 }; ask('desk'); } else if (k === 'page' && this.view) this.view.at = Math.max(0, this.view.at + +v);
+    else if (k === 'yes' && this.view?.run) { const [w, d] = this.view.run; this.view = ['desk', 'give'].includes(this.view.back?.is) ? this.view.back : null; ask(w, d); if (w === 'report') this.note = 'Reported. Thank you'; }
+    else if (k === 'desk') { this.view = { is: 'desk', bans: +v, at: 0 }; ask('desk'); } else if (k === 'page' && this.view) this.view.at = Math.max(0, this.view.at + +v);
+    else if (k === 'wear') { const b = badge(v); if (!b) return; if (!this.has(b)) this.note = 'You do not have this one yet'; else { s.badge = s.badge === v ? 'none' : v; this.changed('badge'); } }
+    else if (k === 'badge' && them) { this.view = { is: 'give', id: them.id, name: them.name }; ask('desk'); }
+    else if (k === 'give' && this.view?.is === 'give') { // guards can kick, and a badge taken back may be gone for good, so those ask first
+      const w = this.view, q = this.room.players.find(q => q.id === w.id), b = badge(v); if (!q || !b) return; const on = !q.given?.includes(v), d = { id: w.id, badge: v, on }, gone = !on && v === 'first' && this.room.desk?.ended;
+      if (v === 'guard' && on || !on) this.view = { is: 'sure', text: on ? `Make ${nameText(w.name)} a dock guard` : `Take back ${b.name}`, more: on ? 'They can kick people from any room they are in' : gone ? 'You can never give it again' : 'You can give it again later', back: w, run: ['give', d] }; else ask('give', d); }
+    else if (k === 'take') { const q = this.room.desk?.badges?.find(r => r.tag === v && r.badge === v2); if (q) this.view = { is: 'sure', text: `Take ${badge(v2)?.name} from ${nameText(q.name)}`, more: v2 === 'first' && this.room.desk.ended ? 'You can never give it again' : 'You can give it again later', back: this.view, run: ['give', { id: v, badge: v2, on: false }] }; }
+    else if (k === 'endfirst') this.view = { is: 'sure', text: 'End FIRST CAST forever', more: 'Nobody can ever get it again. No undo', back: this.view, run: ['endfirst'] };
     else if (/^n\d[+-]$/.test(id)) { const i = +id[1], d = id[2] === '+' ? 1 : -1, n = [FIRST.length, SECOND.length, 100][i]; do s.name[i] = wrap(s.name[i] + d, n); while (!goodName(s.name)); this.changed('name'); }
     else if (k === 'dice') { s.name = randomName(); this.changed('name'); }
     else if (k === 'ape') { s.fur = furFrom(0xa8633f); this.changed('fur'); }
@@ -103,6 +119,7 @@ export class Computer {
     box(0, 0, W, H, '#1b211d'); box(0, 76, W, 4, '#3b443c'); text(TABS[this.tab], 40, 42, 5, '#e0c060', 1); text(this.note || 'Computer', W - 40, 42, 3, this.note ? '#d89060' : '#8f9a8c', -1);
     for (const w of this.widgets()) {
       if (w.t === 'text') text(w.text, w.x, w.y, size(w.px), w.c || '#d8d2c0', w.left ? 1 : w.right ? -1 : 0);
+      else if (w.t === 'badge') { box(w.x, w.y, w.w, w.h, w.on ? '#b3a272' : w.has ? '#4a463c' : '#262b26'); paintBadge(x, w.badge, Math.round(w.x + w.w / 2 - 72), w.y + 8, 9, w.has ? null : '#0c100d'); fit(x, w.label, w.x + w.w / 2, w.y + w.h - 50, w.w - 10, 3, w.on ? '#1d1813' : w.has ? '#e6e0d0' : '#8f9a8c'); fit(x, w.how, w.x + w.w / 2, w.y + w.h - 20, w.w - 6, 2, w.on ? '#1d1813' : w.has ? '#e0c060' : '#8f9a8c'); }
       else if (w.t === 'swatch') box(w.x, w.y, w.w, w.h, w.c);
       else if (w.t === 'slider') {
         const a = w.x + 24, n = w.w - 48, y = w.y + w.h / 2; box(a - 18, y - 20, n + 36, 40, '#0c100d');
