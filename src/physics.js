@@ -23,6 +23,7 @@ function shape(x, z) {
   if (t < 0) y = Math.max(-4, t * .35);
   else {
     y = Math.min(t, 4) * .14 + smooth(2, 9, t) * (.5 + .35 * Math.sin(x * .33) * Math.cos(z * .29));
+    { let k = smooth(2.5, 6, t) * smooth(44, 34, Math.hypot(x, z + 6)); for (const [a, b, c] of [[6.5, 22.5, 7], [3.5, 18, 5], [0, 20, 5], [-3.6, 20.5, 4], [0, -28, 17]]) k *= smooth(c * .55, c, Math.hypot(x - a, z - b)); y += k * (.3 * Math.sin(x * .8 + Math.sin(z * .5) * 1.5) * Math.cos(z * .9 + x * .2) + .16 * Math.sin(x * 1.7 + z * .6) * Math.sin(z * 1.9)); } // lumps
     for (const [hx, hz, hr, h] of HILLS) y += h * bump(x - hx, z - hz, hr);
     y += (1.15 - y) * smooth(30, 22, Math.hypot(x, z - 52));                                   // village: flat
     y += (.5 - y) * smooth(24, 18, Math.max(Math.abs(x), Math.abs(z + 65)));                    // crystal cave: flat

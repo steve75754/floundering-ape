@@ -75,15 +75,19 @@ export const MAT = {
 };
 
 // ---------- shapes ----------
+// While the new look is switched on, everything painted uses the low-res materials and simpler shapes.
+export const look = { on: false, light: null }; export function retro(on, f) { const was = look.on; look.on = on; if (!f) return; try { return f(); } finally { look.on = was; } }
+const RK = { fur: 'r_fur', skin: 'r_plain', wet: 'r_plain', pebble: 'r_plain', wood: 'r_wood', rock: 'r_rock', bark: 'r_bark' };
 const cache = {};
-export const S = (d = 3) => (cache[d] ||= (() => { const g = new THREE.IcosahedronGeometry(1, d); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = mergeVertices(g, 1e-4); m.computeVertexNormals(); return m; })()).clone();
+export const S = (d = 3) => (cache[d = look.on ? Math.min(d, d > 2 ? 2 : 1) : d] ||= (() => { const g = new THREE.IcosahedronGeometry(1, d); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = mergeVertices(g, 1e-4); m.computeVertexNormals(); return m; })()).clone();
 export const at = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(sx, sy, sz));
 const tint = new THREE.Color();
 // Colour a shape: slightly faded, blotchy, and darker underneath. `each` can change single points.
 export function paint(kind, g, c, m, { fade = .2, blotch = .3, k = 0, freq = 2.3, each, shell = .012 } = {}) {
+  const R = look.on && (RK[kind] || kind.startsWith('r_')); if (R) { if (RK[kind]) kind = RK[kind]; blotch = 0; }
   if (!g.index) g = mergeVertices(g); if (m) g.applyMatrix4(m); const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3), K = new Float32Array(p.count).fill(k), o = new THREE.Color();
   tint.set(c); const l = tint.r * .3 + tint.g * .59 + tint.b * .11; tint.lerp(o.setRGB(l, l, l), fade);
-  for (let i = 0; i < p.count; i++) { o.copy(tint).multiplyScalar(1 - blotch / 2 + noise3(p.getX(i) * freq, p.getY(i) * freq, p.getZ(i) * freq) * blotch * 1.2 - (n.getY(i) < 0 ? -n.getY(i) * .22 : 0)); if (each) each(o, p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), i); o.toArray(a, i * 3); }
+  for (let i = 0; i < p.count; i++) { o.copy(tint).multiplyScalar(1 - blotch / 2 + noise3(p.getX(i) * freq, p.getY(i) * freq, p.getZ(i) * freq) * blotch * 1.2 - (n.getY(i) < 0 ? -n.getY(i) * .22 : 0)); if (each) each(o, p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), i); if (R) o.multiplyScalar(look.light(n.getX(i), n.getY(i), n.getZ(i)) * (kind === 'r_wood' || kind === 'r_bark' || kind === 'r_rock' ? 2.5 : kind === 'r_fur' ? 1.7 : 1.35)); o.toArray(a, i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('k', new THREE.BufferAttribute(K, 1));
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
   for (const x of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv', 'k'].includes(x)) g.deleteAttribute(x);
@@ -95,7 +99,7 @@ export function paint(kind, g, c, m, { fade = .2, blotch = .3, k = 0, freq = 2.3
 const shade = (c, o) => { c = new THREE.Color(c); const l = c.r * .3 + c.g * .59 + c.b * .11; return c.lerp(o.setRGB(l, l, l), .2); };
 export function dye(G, from, to) {
   const a = shade(from, new THREE.Color()), b = shade(to, new THREE.Color());
-  G.traverse(m => { if (m.name !== 'fur') return; const g = m.geometry, c = g.attributes.color; let k = g.userData.dye;
+  G.traverse(m => { if (m.name !== 'fur' && m.name !== 'r_fur') return; const g = m.geometry, c = g.attributes.color; let k = g.userData.dye;
     if (!k) { k = g.userData.dye = new Float32Array(c.count); for (let i = 0; i < c.count; i++) { const s = c.getX(i) / a.r; k[i] = Math.abs(c.getY(i) - a.g * s) < .02 * s && Math.abs(c.getZ(i) - a.b * s) < .02 * s ? s : 0; } }
     for (let i = 0; i < c.count; i++) if (k[i]) c.setXYZ(i, b.r * k[i], b.g * k[i], b.b * k[i]); c.needsUpdate = true; });
 }
@@ -110,8 +114,9 @@ export function mergeChunks(list, size, far) {
 }
 // A smooth bent tube through points, with a radius at each.
 export function tube(pts, rad, seg = 9, steps = 4, rough = 0, vScale = .5) {
+  if (look.on) { seg = Math.min(seg, rad[0] > .15 ? 8 : 6); steps = Math.min(steps, pts.length > 4 ? 1 : 2); rough = 0; vScale = .3; }
   const c = new THREE.CatmullRomCurve3(pts), n = (pts.length - 1) * steps, pos = [], uv = [], idx = [], up = new V(.31, .1, .94), t = new V(), a = new V(), b = new V(), p = new V(); let len = 0, last = pts[0];
-  const around = Math.max(1, Math.round(rad[0] * 6.3 / .9));
+  const around = look.on ? 1 : Math.max(1, Math.round(rad[0] * 6.3 / .9));
   for (let i = 0; i <= n; i++) { const f = i / n; c.getPoint(f, p); c.getTangent(f, t); len += p.distanceTo(last); last = p.clone(); a.crossVectors(Math.abs(t.dot(up)) > .95 ? new V(1, 0, 0) : up, t).normalize(); b.crossVectors(t, a); const x = f * (rad.length - 1), j = Math.min(rad.length - 2, x | 0), r0 = mix(rad[j], rad[j + 1], x - j);
     for (let s = 0; s <= seg; s++) { const q = s / seg * 6.28318, r = r0 * (1 + (rough ? (noise((s % seg) * 1.7, i * .8 + pts[0].x) - .5) * rough : 0)); pos.push(p.x + (a.x * Math.cos(q) + b.x * Math.sin(q)) * r, p.y + (a.y * Math.cos(q) + b.y * Math.sin(q)) * r, p.z + (a.z * Math.cos(q) + b.z * Math.sin(q)) * r); uv.push(s / seg * around, len * vScale); if (i < n && s < seg) { const o = i * (seg + 1) + s; idx.push(o, o + 1, o + seg + 1, o + 1, o + seg + 2, o + seg + 1); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();

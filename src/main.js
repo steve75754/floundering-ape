@@ -3,7 +3,8 @@ import { Mover, ground, query, hit, focus } from './physics.js';
 import { Fishing, FISH, RODS, pick, lair, moveLair, perks } from './fishing.js';
 import { Modes, RINGS, MEDALS } from './modes.js';
 import { buildWorld, makeFrog, makeFish, makeMonkey, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
-import { S, SUN, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
+import { S, SUN, HAZE, merge, paint, at, tube, dye, look as style, retro } from './surfaces.js';
+import { blocky, boards } from './retro.js';
 import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
 import { sfx, wake, ambient, volume } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
@@ -37,25 +38,27 @@ function panel(w, h, size) {
 const card = (x, a, b, w, h, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, w, h, 22); x.fill(); };
 const write = (x, s, a, b, px, c = '#fff', max) => { x.font = `700 ${px}px system-ui, sans-serif`; x.fillStyle = c; x.fillText(s, a, b, max); };
 
+// a board with plain square letters painted on it
+function plate(w, h, size, rows, tone) { const m = panel(w, h, size); m.material.map.magFilter = THREE.NearestFilter; m.material.map.generateMipmaps = true; m.write = l => m.draw(x => { boards(x, w, h, rows, tone); l.forEach(([t, y, s = 1, c = '#1d1813']) => blocky(x, t, w / 2, y, s, c)); }); return m; }
 const toast = panel(1024, 256, .8); toast.material.depthTest = false; toast.renderOrder = 9; scene.add(toast);
 let msg = '', msgT = 0, lastToast = '';
 function say(s, t = 3) { msg = s; msgT = t; }
 const info = panel(512, 400, .2);
 function drawInfo() {
   const v = save.bag.reduce((a, f) => a + f.value, 0), found = Object.keys(save.seen).length;
-  info.draw((x, w, h) => { card(x, 0, 0, w, h, '#14505ce8'); write(x, `${save.coins} coins`, w / 2, 62, 58, '#ffd65a'); write(x, `Bag: ${save.bag.length} fish, worth ${v}`, w / 2, 145, 36, '#fff', 480); write(x, RODS[save.rod].name, w / 2, 210, 36); write(x, `${found} of ${FISH.length} kinds found`, w / 2, 275, 36); write(x, 'Press A to put the rod away', w / 2, 345, 28, '#a9e3e0', 480); });
+  info.draw((x, w, h) => { x.fillStyle = '#26231d'; x.fillRect(0, 0, w, h); [[`${save.coins} COINS`, 24, 8], [`BAG: ${save.bag.length} FISH`, 112, 5], [`WORTH ${v}`, 166, 5], [RODS[save.rod].name, 224, 4], [`${found} OF ${FISH.length} KINDS FOUND`, 278, 4], ['A: PUT ROD AWAY', 340, 4]].forEach(([t, y, k], n) => blocky(x, t, w / 2, y, k, n ? '#d8d2c0' : '#e0c060')); });
   $('stats').textContent = `${save.coins} coins · ${save.bag.length} fish in bag (${v}) · ${RODS[save.rod].name} · ${found}/${FISH.length} kinds`;
   buttons?.forEach(b => b.refresh()); museum?.();
 }
 let buttons, museum;
-const sign = panel(1024, 700, 2.1); sign.position.set(world.board.x, world.board.y + 1.5, world.board.z); sign.rotation.y = .5; scene.add(sign);
-sign.draw((x, w, h) => { card(x, 0, 0, w, h, '#6b5440'); card(x, 20, 20, w - 40, h - 40, '#d9c8a0'); const k = '#5b2f1c';
-  write(x, 'How to play', w / 2, 95, 80, '#8a3f2c'); ['Push off the ground with your hands to run', 'Squeeze grip to hold trees, rocks and the dock', 'Hold trigger, swing, let go: cast', 'Bite? Yank the rod up!', 'Hold trigger to reel. Ease off when it fights', 'Big fish drag you in. HOLD ON with your left hand!', 'A: rod in or out. B: stop a game. Left palm up: bag'].forEach((s, i) => write(x, s, w / 2, 195 + i * 70, 39, k, 940)); });
+const sign = plate(184, 150, 2.1, 7, [158, 146, 122]); sign.position.set(world.board.x, world.board.y + 1.5, world.board.z); sign.rotation.y = .5; scene.add(sign);
+sign.write([['HOW TO PLAY', 8, 2], ['PUSH THE GROUND: MOVE', 34], ['GRIP: HOLD ON', 49], ['TRIGGER + SWING: CAST', 64], ['BITE: PULL THE ROD UP', 79], ['HOLD TRIGGER: REEL', 94], ['BIG FISH: HOLD ON TIGHT', 109], ['A: ROD   B: STOP GAME', 124], ['LEFT PALM UP: BAG', 139]]);
 
-const title = panel(1400, 560, 4.2); { const s = world.sign; title.position.set(s.x + Math.sin(s.turn) * .2, s.y, s.z + Math.cos(s.turn) * .2); title.rotation.y = s.turn; scene.add(title); }
-title.draw((x, w) => { x.font = '900 205px Georgia, serif'; x.lineJoin = 'round'; [['FLOUNDERING', 165], ['APE', 400]].forEach(([s, y]) => { x.lineWidth = 26; x.strokeStyle = '#4a2817'; x.strokeText(s, w / 2, y, 1330); x.fillStyle = '#dfc894'; x.fillText(s, w / 2, y, 1330); }); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { x.globalAlpha = .25 + Math.random() * .5; x.fillRect(Math.random() * 1400, Math.random() * 560, 8 + Math.random() * 60, 1 + Math.random() * 2.5); } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; });
+const title = plate(150, 60, 4.2, 4, [104, 86, 66]); { const t = world.sign; title.position.set(t.x + Math.sin(t.turn) * .2, t.y, t.z + Math.cos(t.turn) * .2); title.rotation.y = t.turn; scene.add(title); }
+title.write([['FLOUNDERING', 9, 2, '#d8d2c0'], ['APE', 30, 4, '#d8d2c0']]);
 
 // ---------- your monkey ----------
+retro(true);
 const hands = [0, 1].map(i => {
   const k = i ? -1 : 1, l = [paint('fur', S(3), FUR, at(0, .006, .015, .052, .034, .068), { shell: .008 }), paint('skin', S(3), CREAM, at(0, -.012, -.004, .046, .027, .056))];
   for (let f = 0; f < 4; f++) { const x = (f - 1.5) * .024, L = [.082, .1, .096, .078][f], b = new V(x * 1.35, -.018, -.03 - L); l.push(paint('skin', tube([new V(x, 0, -.035), new V(x * 1.2, .004, -.035 - L * .5), b], [.0145, .0135, .011], 8, 3), CREAM), paint('skin', S(1), CREAM, at(b.x, b.y, b.z, .011)), paint('wet', S(1), 0x6d5444, at(b.x, b.y + .006, b.z - .002, .007, .004, .009))); }
@@ -67,11 +70,11 @@ const body = merge([paint('fur', S(3), FUR, at(0, -.48, .1, .17, .24, .14)), pai
 
 // ---------- rod, line, fish ----------
 const ROD = 1.5, rod = new THREE.Group(); scene.add(rod); let rodMesh;
-function buildRod() { rodMesh?.removeFromParent(); const c = [0x8f7152, 0xb5a064, 0x5d4a44][save.rod]; rodMesh = merge([paint('wood', tube([new V(0, 0, .15), new V(.006, .008, -ROD * .4), new V(0, 0, -ROD)], [.016, .011, .004], 8, 6), c), paint('wood', tube([new V(0, 0, .18), new V(0, 0, -.1)], [.022, .021], 10, 2), 0x5a4436), paint('pebble', new THREE.CylinderGeometry(.04, .04, .035, 18), 0x6f7c78, at(0, -.05, -.14, 1, 1, 1, 0, 0, 1.57)), ...[-.35, -.7, -1.05].map(z => paint('pebble', new THREE.TorusGeometry(.012, .003, 5, 10), 0x8a8a84, at(0, .018, z)))]); rod.add(rodMesh); }
+function buildRod() { rodMesh?.removeFromParent(); const c = [0x8f7152, 0xb5a064, 0x5d4a44][save.rod]; rodMesh = retro(true, () => merge([paint('wood', tube([new V(0, 0, .15), new V(.006, .008, -ROD * .4), new V(0, 0, -ROD)], [.016, .011, .004], 8, 6), c), paint('wood', tube([new V(0, 0, .18), new V(0, 0, -.1)], [.022, .021], 10, 2), 0x5a4436), paint('pebble', new THREE.CylinderGeometry(.04, .04, .035, 18), 0x6f7c78, at(0, -.05, -.14, 1, 1, 1, 0, 0, 1.57)), ...[-.35, -.7, -1.05].map(z => paint('pebble', new THREE.TorusGeometry(.012, .003, 5, 10), 0x8a8a84, at(0, .018, z)))])); rod.add(rodMesh); }
 buildRod();
 const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(48), 3)), new THREE.LineBasicMaterial({ color: 0xffffff })); line.frustumCulled = false; scene.add(line);
 const bob = merge([paint('wet', S(2), 0xb5452f, at(0, 0, 0, .065)), paint('wet', S(2), 0xe0d6c2, at(0, -.022, 0, .056)), paint('wood', tube([new V(0, .05, 0), new V(0, .11, 0)], [.006, .005], 6, 1), 0x8a6a48)]); scene.add(bob);
-let trophy = null, trophyT = 0, trophyHand = 1;
+style.on = false; let trophy = null, trophyT = 0, trophyHand = 1;
 const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x08303f, transparent: true, opacity: .55, depthWrite: false })); scene.add(shade);
 
 function land(f, hand) {
@@ -132,10 +135,10 @@ function define(id) {
   if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Delicious! +${save.quest.pay} coins`, 4); newQuest(); store(); }];
   return [red, () => [FLY[x], 'launch!'], () => { const c = world.places.cannons[x]; player.launch(new V(c.x, ground(c.x, c.z) + .75, c.z), 3.2); fishing.reset(); sfx.boom(); buzz(0, 1, 300); buzz(1, 1, 300); say(`Off to ${FLY[x]}!`, 2); }];
 }
-const stall = [.5, -.5].map((o, i) => ({ id: i ? 'rod' : 'sell', x: SHOP.x + o, y: SHOP.y + .58, z: SHOP.z - .33, yaw: Math.PI, size: .75 }));
+const stall = [.5, -.5].map((o, i) => ({ id: i ? 'rod' : 'sell', x: SHOP.x + o, y: SHOP.y + .58, z: SHOP.z - .33, yaw: Math.PI, size: .75, plain: true }));
 buttons = [...stall, ...world.places.buttons].map(d => {
-  const b = panel(400, 230, d.size); b.position.set(d.x, d.y, d.z); b.rotation.y = d.yaw; b.hw = d.size / 2; b.hh = d.size * .2875; scene.add(b); let last = ''; const act = define(d.id)[2]; b.id_ = d.id;
-  b.refresh = () => { const [c, t] = define(d.id), [p, q] = t(), k = c + p + q; if (k === last) return; last = k; b.draw((x, w, h) => { card(x, 0, 0, w, h, c); write(x, p, w / 2, 80, p.length > 15 ? 40 : 54, '#fff', 370); write(x, q, w / 2, 165, 40, '#ffe3bd', 370); }); };
+  const b = d.plain ? plate(80, 46, d.size, 3, d.id === 'sell' ? [132, 96, 78] : [104, 112, 96]) : panel(400, 230, d.size); b.position.set(d.x, d.y, d.z); b.rotation.y = d.yaw; b.hw = d.size / 2; b.hh = d.size * .2875; scene.add(b); let last = ''; const act = define(d.id)[2]; b.id_ = d.id;
+  b.refresh = () => { const [c, t] = define(d.id), [p, q] = t(), k = c + p + q; if (k === last) return; last = k; if (d.plain) return b.write([[p.slice(0, 13), 11, 1, '#f0ead8'], [q.slice(0, 13), 27, 1, '#f0ead8']]); b.draw((x, w, h) => { card(x, 0, 0, w, h, c); write(x, p, w / 2, 80, p.length > 15 ? 40 : 54, '#fff', 370); write(x, q, w / 2, 165, 40, '#ffe3bd', 370); }); };
   b.press = () => { act(); b.cool = 30; }; return b;
 });
 const nearButton = () => { const look = camera.getWorldDirection(new V()); let best = null, bs = .55; for (const b of buttons) { tmp.subVectors(b.position, player.head); const d = tmp.length(); if (d > 2.5) continue; const front = -(tmp.x * Math.sin(b.rotation.y) + tmp.z * Math.cos(b.rotation.y)); if (front < 0) continue; const s = tmp.divideScalar(d).dot(look); if (s > bs) { bs = s; best = b; } } return best; };
@@ -204,7 +207,7 @@ function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, 
 
 // ---------- the magic mirror: really a second monkey in a hidden room, copying you ----------
 let twin, twinHands = [], twinArms = []; const MIR = world.places.mirror;
-function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); }
+function dress() { twin?.removeFromParent(); twin = retro(true, () => makeMonkey({ hat: save.hat, arms: false })); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = retro(true, () => makeMonkey({ hat: save.hat })); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); }
 
 // ---------- game modes ----------
 const modes = new Modes({ say: (t, s) => say(t, s), win: c => { save.coins += c; store(); }, sound: n => sfx[n]?.(), best: save.best });
@@ -406,7 +409,7 @@ function frame(now, xf) {
   tmp.set(0, -1, 0).applyQuaternion(hands[0].quaternion); tmp2.subVectors(player.head, hands[0].position).normalize(); info.visible = xr() && hands[0].visible && player.head.distanceTo(pcScreen.position) > 1.8 && tmp.dot(tmp2) > (info.visible ? .1 : .25);
   if (info.visible) { info.position.copy(hands[0].position).addScaledVector(tmp, .07); info.position.y += .12; info.lookAt(player.head); }
   msgT -= dt; const ten = fl === 'hooked' ? Math.round(fishing.tension * 30) : -1, text = msgT > 0 ? msg : '', key = text + ten;
-  if (key !== lastToast) { lastToast = key; toast.draw((x, w) => { if (text) { card(x, 20, 10, w - 40, 110, '#14505ce8'); write(x, text, w / 2, 66, 48, '#fff', 940); } if (ten >= 0) { card(x, 212, 145, 600, 56, '#14505ce8'); card(x, 220, 153, Math.max(30, 584 * ten / 30), 40, ten > 20 ? '#ff4b3a' : ten > 11 ? '#ffc23d' : '#62d26f'); write(x, 'line', w / 2, 174, 30); } }); }
+  if (key !== lastToast) { lastToast = key; toast.draw((x, w) => { if (text) { const k = Math.max(2, Math.min(7, 980 / (text.length * 6) | 0)), W = text.length * 6 * k + 40; x.fillStyle = '#26231d'; x.fillRect(w / 2 - W / 2, 30, W, 7 * k + 36); blocky(x, text, w / 2, 48, k, '#e6e0d0'); } if (ten >= 0) { x.fillStyle = '#26231d'; x.fillRect(212, 145, 600, 56); x.fillStyle = ten > 20 ? '#b8382a' : ten > 11 ? '#c09a30' : '#5c8c3c'; x.fillRect(220, 153, Math.max(16, 584 * ten / 30), 40); blocky(x, 'LINE', w / 2, 163, 3, '#e6e0d0'); } }); }
   toast.visible = playing && (!!text || ten >= 0); tmp.copy(player.head).addScaledVector(look, 1.3); tmp.y -= .32; toast.position.lerp(tmp, toast.position.distanceTo(tmp) > 2 ? 1 : .15); toast.lookAt(player.head); toast.scale.setScalar(xr() ? 1.35 : 1);
   renderer.render(scene, camera);
 }
