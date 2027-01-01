@@ -2,8 +2,9 @@
 import { Vector3 as V } from 'three';
 import { query, hit, ground, G } from './physics.js';
 import { pick } from './fishing.js';
+import { RINGS } from './shared.js';
 
-export const RINGS = [[0, 36], [-14, 26], [-27, 21], [-34, 9], [-33, -8], [-29, -24], [-20, -38], [-11, -45.5], [4, -45.5], [17, -43], [22, -28], [28, -12], [33, 3], [28, 20], [13, 28], [0, 32], [0, 46]];
+export { RINGS };
 export const MEDALS = [[60, 'Gold', 150], [85, 'Silver', 80], [120, 'Bronze', 40]];
 export const GREEN = new V(0, 0, 50), GREEN_R = 23;  // where tag is played
 const RIVALS = ['Bongo', 'Tilly', 'Mango'];

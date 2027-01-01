@@ -1,31 +1,9 @@
 // Fish, and the fight between you and one on the line.
 import { Vector3 as V } from 'three';
+import { FISH } from './shared.js';
 import { ground, waterAt, query, inPond } from './physics.js';
 
-// pull > 0 means it drags you in unless you hold on to something
-export const FISH = [
-  { name: 'Pebble Minnow', c: 0xa9b7c0, len: .22, kg: [.1, .4], price: 12, str: .5, zone: 'shallow' },
-  { name: 'Sunny Perch', c: 0xffc23d, len: .32, kg: [.3, 1.2], price: 10, str: .7, zone: 'shallow' },
-  { name: 'Mud Whiskers', c: 0x8a6a4a, len: .5, kg: [1, 4], price: 7, str: .9, zone: 'shallow' },
-  { name: 'Silver Dart', c: 0xd8e6ee, len: .5, kg: [1, 3], price: 12, str: .9, zone: 'deep' },
-  { name: 'Striped Bruiser', c: 0x4f9d5d, len: 1.1, kg: [8, 20], price: 6, str: 1.2, pull: 13, zone: 'deep' },
-  { name: 'Old Mossback', c: 0x3f6b57, len: 1.7, kg: [30, 70], price: 4, str: 1.5, pull: 18, zone: 'deep' },
-  { name: 'Rainbow Leaper', c: 0xff6f91, len: .6, kg: [2, 5], price: 18, str: 1, zone: 'falls' },
-  { name: 'Moonfin', c: 0x9f8bff, len: .6, kg: [2, 6], price: 35, str: 1.1, zone: 'pond' },
-  { name: 'The Golden King', c: 0xffb300, len: 1.5, kg: [25, 50], price: 20, str: 1.5, pull: 18, zone: 'pond' },
-  // sly: lies hidden on the lake bed, bites fast, rests little and gives a shorter warning
-  { name: 'The Phantom Flounder', c: 0xa98d5c, len: 1.3, kg: [12, 18], price: 50, str: 1.9, pull: 21, sly: true, zone: 'flounder' },
-  { name: 'Salt Snapper', c: 0xd0705a, len: .5, kg: [1, 4], price: 11, str: .9, zone: 'cove' },
-  { name: 'Ribbon Mackerel', c: 0x5f8fa8, len: .6, kg: [1, 3], price: 16, str: 1, zone: 'cove' },
-  { name: 'Captain Tooth', c: 0x66727c, len: 1.8, kg: [40, 90], price: 5, str: 1.5, pull: 19, zone: 'cove' },
-  { name: 'Bog Gobbler', c: 0x6f7a3c, len: .55, kg: [2, 6], price: 9, str: 1, zone: 'swamp' },
-  { name: 'Toadstool Guppy', c: 0xb0584a, len: .25, kg: [.1, .5], price: 60, str: .7, zone: 'swamp' },
-  { name: 'Mudzilla', c: 0x5a4c38, len: 1.9, kg: [50, 100], price: 5, str: 1.6, pull: 20, zone: 'swamp' },
-  { name: 'Glass Tetra', c: 0x9fd0d8, len: .3, kg: [.2, .8], price: 70, str: .8, zone: 'cave' },
-  { name: 'Crystal Pike', c: 0x8f86d8, len: 1.2, kg: [8, 18], price: 14, str: 1.3, pull: 15, zone: 'cave' },
-  { name: 'Ghost Koi', c: 0xe6ecf2, len: .7, kg: [2, 6], price: 30, str: 1.1, zone: 'night' },
-  { name: 'Star Sturgeon', c: 0x5d6cb0, len: 1.6, kg: [25, 60], price: 9, str: 1.5, pull: 18, zone: 'night' },
-];
+export { FISH };
 export const LAIRS = [[-9, 8], [10, 4], [8, -9], [-3, -14]].map(([x, z]) => new V(x, 0, z));
 export const lair = LAIRS[Math.random() * LAIRS.length | 0].clone();
 export const moveLair = () => { const l = LAIRS.filter(p => p.distanceTo(lair) > 1); lair.copy(l[Math.random() * l.length | 0]); };

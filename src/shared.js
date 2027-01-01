@@ -1,0 +1,46 @@
+// Plain facts that the game and the room server both need. No drawing in here.
+
+// Names are only ever picked from these lists and kept as three numbers, so nobody can type a rude or real name.
+export const FIRST = ['Soggy', 'Sleepy', 'Salty', 'Mossy', 'Wobbly', 'Bouncy', 'Muddy', 'Sneaky', 'Jolly', 'Grumpy', 'Fuzzy', 'Zippy', 'Crunchy', 'Dizzy', 'Lucky', 'Misty', 'Rusty', 'Sandy', 'Splashy', 'Tangled', 'Toasty', 'Giggly', 'Windy', 'Golden', 'Breezy', 'Drifty', 'Speedy', 'Squeaky', 'Stormy', 'Brave'];
+export const SECOND = ['Banana', 'Flounder', 'Coconut', 'Barnacle', 'Pickle', 'Noodle', 'Turnip', 'Otter', 'Puffin', 'Walrus', 'Lantern', 'Mango', 'Anchor', 'Bobber', 'Cactus', 'Dumpling', 'Froggy', 'Guppy', 'Kelp', 'Lobster', 'Mushroom', 'Pancake', 'Pebble', 'Penguin', 'Pretzel', 'Sardine', 'Seagull', 'Teapot', 'Turtle', 'Waffle'];
+const SKIP = [69, 88]; // numbers with a second meaning
+const whole = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+export const randomName = (r = Math.random) => { let n; do n = r() * 100 | 0; while (SKIP.includes(n)); return [r() * FIRST.length | 0, r() * SECOND.length | 0, n]; };
+export const goodName = n => Array.isArray(n) && n.length === 3 && whole(n[0], FIRST.length) && whole(n[1], SECOND.length) && whole(n[2], 100) && !SKIP.includes(n[2]);
+export const nameText = n => goodName(n) ? FIRST[n[0]] + SECOND[n[1]] + n[2] : 'Monkey';
+
+export const near01 = v => typeof v === 'number' && v >= 0 && v <= 1;
+export const goodFur = f => Array.isArray(f) && f.length === 3 && f.every(near01);
+
+// Room codes: 16 big keys, no vowels, nothing that looks like something else
+export const KEYS = '0123456789BHJMPX', CODE = 6, FULL = 6; // six players in a room
+export const goodCode = c => typeof c === 'string' && c.length === CODE && [...c].every(k => KEYS.includes(k));
+export const WHYS = ['HATE', 'CREEPY', 'BULLYING', 'CHEATING'];
+export const HATS = ['none', 'straw', 'party', 'mushroom', 'pirate', 'wizard', 'fish', 'crown'];
+
+// pull > 0 means it drags you in unless you hold on to something
+export const FISH = [
+  { name: 'Pebble Minnow', c: 0xa9b7c0, len: .22, kg: [.1, .4], price: 12, str: .5, zone: 'shallow' },
+  { name: 'Sunny Perch', c: 0xffc23d, len: .32, kg: [.3, 1.2], price: 10, str: .7, zone: 'shallow' },
+  { name: 'Mud Whiskers', c: 0x8a6a4a, len: .5, kg: [1, 4], price: 7, str: .9, zone: 'shallow' },
+  { name: 'Silver Dart', c: 0xd8e6ee, len: .5, kg: [1, 3], price: 12, str: .9, zone: 'deep' },
+  { name: 'Striped Bruiser', c: 0x4f9d5d, len: 1.1, kg: [8, 20], price: 6, str: 1.2, pull: 13, zone: 'deep' },
+  { name: 'Old Mossback', c: 0x3f6b57, len: 1.7, kg: [30, 70], price: 4, str: 1.5, pull: 18, zone: 'deep' },
+  { name: 'Rainbow Leaper', c: 0xff6f91, len: .6, kg: [2, 5], price: 18, str: 1, zone: 'falls' },
+  { name: 'Moonfin', c: 0x9f8bff, len: .6, kg: [2, 6], price: 35, str: 1.1, zone: 'pond' },
+  { name: 'The Golden King', c: 0xffb300, len: 1.5, kg: [25, 50], price: 20, str: 1.5, pull: 18, zone: 'pond' },
+  // sly: lies hidden on the lake bed, bites fast, rests little and gives a shorter warning
+  { name: 'The Phantom Flounder', c: 0xa98d5c, len: 1.3, kg: [12, 18], price: 50, str: 1.9, pull: 21, sly: true, zone: 'flounder' },
+  { name: 'Salt Snapper', c: 0xd0705a, len: .5, kg: [1, 4], price: 11, str: .9, zone: 'cove' },
+  { name: 'Ribbon Mackerel', c: 0x5f8fa8, len: .6, kg: [1, 3], price: 16, str: 1, zone: 'cove' },
+  { name: 'Captain Tooth', c: 0x66727c, len: 1.8, kg: [40, 90], price: 5, str: 1.5, pull: 19, zone: 'cove' },
+  { name: 'Bog Gobbler', c: 0x6f7a3c, len: .55, kg: [2, 6], price: 9, str: 1, zone: 'swamp' },
+  { name: 'Toadstool Guppy', c: 0xb0584a, len: .25, kg: [.1, .5], price: 60, str: .7, zone: 'swamp' },
+  { name: 'Mudzilla', c: 0x5a4c38, len: 1.9, kg: [50, 100], price: 5, str: 1.6, pull: 20, zone: 'swamp' },
+  { name: 'Glass Tetra', c: 0x9fd0d8, len: .3, kg: [.2, .8], price: 70, str: .8, zone: 'cave' },
+  { name: 'Crystal Pike', c: 0x8f86d8, len: 1.2, kg: [8, 18], price: 14, str: 1.3, pull: 15, zone: 'cave' },
+  { name: 'Ghost Koi', c: 0xe6ecf2, len: .7, kg: [2, 6], price: 30, str: 1.1, zone: 'night' },
+  { name: 'Star Sturgeon', c: 0x5d6cb0, len: 1.6, kg: [25, 60], price: 9, str: 1.5, pull: 18, zone: 'night' },
+];
+
+export const RINGS = [[0, 36], [-14, 26], [-27, 21], [-34, 9], [-33, -8], [-29, -24], [-20, -38], [-11, -45.5], [4, -45.5], [17, -43], [22, -28], [28, -12], [33, 3], [28, 20], [13, 28], [0, 32], [0, 46]];

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.mjs && node test-world.mjs && node test-computer.mjs",
+    "test": "node test.mjs && node test-world.mjs && node test-computer.mjs && node test-rooms.mjs",
     "build": "node build.mjs"
   },
   "keywords": [],
@@ -15,5 +15,11 @@
     "iwer": "^2.10.0",
     "three": "^0.188.0"
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
 }

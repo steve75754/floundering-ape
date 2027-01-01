@@ -1,12 +1,15 @@
-# Plan for playing together
+# Playing together
 
-Nothing here is built or connected yet. It waits until the owner says the online account is okay.
+The room server is in `server/`, and `wrangler.jsonc` tells Cloudflare how to run it. The game only uses it once its address is filled in as `SERVER` in `src/net.js`. Until then, rooms are switched off.
 
 ## Basics
 - Private rooms only, joined with a code. No list of rooms, no strangers, no voice chat, no typed chat.
 - Friends see each other move, and fish, race and play tag together.
 - Names are only picked from the word lists.
-- Nothing personal is stored: no real names, emails or ages.
+- Six players fit in a room. An empty room is forgotten after about ten minutes.
+- Nothing personal is stored: no real names, emails or ages. A player is a random number made by their browser, and the server only keeps a scrambled copy.
+- In a room, the game buttons in the games house start a race, tag or derby for everybody.
+- Shoving works. See rule 7.
 
 ## Rules
 - The rules in `src/rules.js` are on the board by the start. Show them once before someone joins their first room.
@@ -25,7 +28,7 @@ Nothing here is built or connected yet. It waits until the owner says the online
 
 ## The owner
 - The owner gets KICK and BAN on the PLAYERS screen, and a list of recent reports with the reason and the room.
-- The owner is known by a secret key kept on the server and on the owner's headset. It is never in this repository, which is public. A name does not prove anything, because two players can pick the same one.
+- The owner is known by a secret key of at least 12 letters. It is the secret `OWNER_KEY` in Cloudflare, and is typed once under "Owner" on the game's menu page. It is never in this repository, which is public. A name does not prove anything, because two players can pick the same one.
 - The room server checks that key on every kick and ban. The owner cannot be kicked by reports.
 - A ban covers every room and can be undone. It goes by a random ID saved in the player's browser, so somebody who clears their browser can get around it. Private room codes are the real lock: make a new room and share the code only with friends.
 - Reports are deleted after 30 days.
@@ -36,7 +39,7 @@ Nothing here is built or connected yet. It waits until the owner says the online
 ## Voice chat
 - Do not build it until the safest way to do it has been explained to the owner and they have said yes.
 
-## Check before it goes live
+## Checked by `test-rooms.mjs`
 - The same player reporting five times counts as one.
 - Three different reports kick. Two do not.
 - Someone without the owner key cannot kick or ban, even with a changed copy of the game.

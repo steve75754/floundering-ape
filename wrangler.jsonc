@@ -1,0 +1,13 @@
+// The room server, which lets friends in the same private room see each other. Cloudflare runs it, on the Free plan.
+{
+  "name": "floundering-ape",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // the only web page that may talk to the server
+  "vars": { "ORIGINS": "https://steve75754.github.io" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Desk"] }]
+  // OWNER_KEY is a secret. It is typed into Cloudflare by the owner and is never in this file.
+}

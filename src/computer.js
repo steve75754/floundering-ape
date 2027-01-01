@@ -2,20 +2,13 @@
 // what pressing does. It knows nothing about hands or 3D, so it can be tested without a headset.
 import { blocky, fit } from './retro.js';
 import { Color, SRGBColorSpace as SRGB } from 'three';
+import { FIRST, SECOND, KEYS, CODE, WHYS, near01, randomName, goodName, goodFur, nameText } from './shared.js';
+import { ruleLines } from './rules.js';
+export * from './shared.js';
 export const W = 1024, H = 560, TABS = ['ROOM', 'NAME', 'COLOR', 'SETTINGS', 'PLAYERS'];
 
-// Names are only ever picked from these lists and kept as three numbers, so nobody can type a rude or real name.
-export const FIRST = ['Soggy', 'Sleepy', 'Salty', 'Mossy', 'Wobbly', 'Bouncy', 'Muddy', 'Sneaky', 'Jolly', 'Grumpy', 'Fuzzy', 'Zippy', 'Crunchy', 'Dizzy', 'Lucky', 'Misty', 'Rusty', 'Sandy', 'Splashy', 'Tangled', 'Toasty', 'Giggly', 'Windy', 'Golden', 'Breezy', 'Drifty', 'Speedy', 'Squeaky', 'Stormy', 'Brave'];
-export const SECOND = ['Banana', 'Flounder', 'Coconut', 'Barnacle', 'Pickle', 'Noodle', 'Turnip', 'Otter', 'Puffin', 'Walrus', 'Lantern', 'Mango', 'Anchor', 'Bobber', 'Cactus', 'Dumpling', 'Froggy', 'Guppy', 'Kelp', 'Lobster', 'Mushroom', 'Pancake', 'Pebble', 'Penguin', 'Pretzel', 'Sardine', 'Seagull', 'Teapot', 'Turtle', 'Waffle'];
-const SKIP = [69, 88]; // numbers with a second meaning
-const wrap = (v, n) => ((v % n) + n) % n, whole = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-export const randomName = (r = Math.random) => { let n; do n = r() * 100 | 0; while (SKIP.includes(n)); return [r() * FIRST.length | 0, r() * SECOND.length | 0, n]; };
-export const goodName = n => Array.isArray(n) && n.length === 3 && whole(n[0], FIRST.length) && whole(n[1], SECOND.length) && whole(n[2], 100) && !SKIP.includes(n[2]);
-export const nameText = n => goodName(n) ? FIRST[n[0]] + SECOND[n[1]] + n[2] : 'Monkey';
-
 // Fur is three sliders from 0 to 1: color, strength, brightness. They stay inside faded, natural shades.
-const near01 = v => typeof v === 'number' && v >= 0 && v <= 1, hsl = f => [f[0], f[1] * .7, .1 + f[2] * .65];
-export const goodFur = f => Array.isArray(f) && f.length === 3 && f.every(near01);
+const hsl = f => [f[0], f[1] * .7, .1 + f[2] * .65];
 export const furHex = f => new Color().setHSL(...hsl(f), SRGB).getHex();
 export const furFrom = hex => { const q = new Color(hex).getHSL({}, SRGB); return [q.h, Math.min(1, q.s / .7), Math.max(0, Math.min(1, (q.l - .1) / .65))]; };
 const css = f => { const [h, s, l] = hsl(f); return `hsl(${h * 360} ${s * 100}% ${l * 100}%)`; };
@@ -24,18 +17,21 @@ export const SETTINGS = { turn: 'snap', speed: .2, volume: .8, edges: 1, blink: 
 export const goodSettings = s => { const o = { ...SETTINGS }; s ||= {}; if (['snap', 'smooth', 'off'].includes(s.turn)) o.turn = s.turn; for (const k of ['speed', 'volume']) if (near01(s[k])) o[k] = s[k]; if ([0, 1, 2].includes(s.edges)) o.edges = s.edges; o.blink = s.blink === true; return o; };
 export const snapAngle = s => 15 + Math.round(s.speed * 5) * 15, smoothSpeed = s => 40 + s.speed * 200; // degrees, and degrees a second
 
-// Room codes: 16 big keys, no vowels, nothing that looks like something else
-export const KEYS = '0123456789BHJMPX', CODE = 6;
+const wrap = (v, n) => ((v % n) + n) % n;
 
 export class Computer {
-  // save: { name, fur, set }. changed(what) is called after every change.
-  constructor(save, changed = () => {}) { this.save = save; this.changed = changed; this.tab = 0; this.code = ''; this.note = ''; this.room = { code: null, players: [] }; this.stale = true; }
+  // save: { name, fur, set, agreed }. changed(what) is called after every change. online(what, details) asks for something to happen in a room.
+  constructor(save, changed = () => {}, online = null) { this.save = save; this.changed = changed; this.online = online; this.tab = 0; this.code = ''; this.note = ''; this.view = null; this.room = { code: null, players: [] }; this.stale = true; }
   // everything on the current screen. Keys and sliders can be touched, text cannot.
   widgets() {
     const s = this.save, l = [], text = (t, x, y, px = 34, o = {}) => l.push({ t: 'text', text: t, x, y, px, ...o }), key = (id, label, x, y, w, h = 84, on = false, o = {}) => l.push({ t: 'key', id, label, x, y, w, h, on, ...o });
     const slider = (id, v, x, y, w, o = {}) => l.push({ t: 'slider', id, v, x, y, w, h: 84, ...o });
-    if (this.tab === 0) {
-      text(this.room.code ? `Room ${this.room.code}` : 'You are playing alone', 40, 118, 34, { left: true }); text(`Players here: ${this.room.players.length + 1}`, W - 40, 118, 34, { right: true });
+    if (this.view) this.extra(text, key);
+    else if (this.tab === 0 && this.room.code) {
+      text('Your room code', W / 2, 124, 44); [...this.room.code].forEach((c, i) => l.push({ t: 'slot', x: 137 + i * 128, y: 166, w: 110, h: 120, label: c }));
+      text('Only give it to friends you know', W / 2, 330, 34, { c: '#8f9a8c' }); text(`Players here: ${this.room.players.length + 1}`, W / 2, 388, 40); key('leave', 'Leave the room', 312, 440, 400, 90);
+    } else if (this.tab === 0) {
+      text(this.room.busy ? 'Connecting...' : 'You are playing alone', 40, 118, 34, { left: true });
       for (let i = 0; i < CODE; i++) l.push({ t: 'slot', x: 212 + i * 102, y: 146, w: 90, h: 92, label: this.code[i] || '' });
       [...KEYS].forEach((k, i) => key('k' + k, k, 32 + (i % 8) * 121, 254 + (i >> 3) * 98, 113, 90));
       key('del', 'Delete', 32, 456, 230, 84); key('join', 'Join', 276, 456, 300, 84, this.code.length === CODE); key('make', 'Make a new room', 590, 456, 402, 84);
@@ -55,27 +51,51 @@ export class Computer {
       row(3, 'Dark edges'); opts(3, 'edges', [[0, 'Off'], [1, 'Soft'], [2, 'Strong']], q.edges);
       row(4, 'Cannon flights'); opts(4, 'blink', [[false, 'See it'], [true, 'Dark']], q.blink);
     } else {
-      const p = this.room.players; text(`${nameText(s.name)}  (you)`, 40, 124, 38, { left: true, c: '#e0c060' });
-      p.slice(0, 4).forEach((q, i) => { text(nameText(q.name), 40, 212 + i * 92, 38, { left: true, c: q.blocked ? '#6b6f66' : undefined }); key(`mute:${q.id}`, q.muted ? 'Muted' : 'Mute', 560, 170 + i * 92, 206, 82, !!q.muted); key(`block:${q.id}`, q.blocked ? 'Blocked' : 'Block', 782, 170 + i * 92, 210, 82, !!q.blocked); });
-      if (!p.length) { text('Nobody else is here yet.', W / 2, 270, 42); text('Friends in your room will show up here,', W / 2, 340, 32, { c: '#8f9a8c' }); text('with a Mute and a Block button each.', W / 2, 384, 32, { c: '#8f9a8c' }); }
+      const p = this.room.players, own = !!this.room.owner, B = own ? [[356, 122], [484, 134], [624, 130], [760, 108], [874, 118]] : [[356, 200], [566, 200], [776, 216]]; text(`${nameText(s.name)}  (${own ? 'owner' : 'you'})`, 40, 124, 34, { left: true, c: '#e0c060' }); if (own) key('desk:0', 'Reports', 776, 92, 216, 66);
+      p.slice(0, 5).forEach((q, i) => { const y = 172 + i * 76, b = (k, n, on) => key(`${k}:${q.id}`, n, B[k2[k]][0], y, B[k2[k]][1], 68, on), k2 = { mute: 0, block: 1, report: 2, kick: 3, ban: 4 }; text(nameText(q.name), 40, y + 34, 33, { left: true, c: q.blocked ? '#6b6f66' : undefined }); b('mute', q.muted ? 'Muted' : 'Mute', !!q.muted); b('block', q.blocked ? 'Blocked' : 'Block', !!q.blocked); b('report', 'Report'); if (own) { b('kick', 'Kick'); b('ban', 'Ban'); } });
+      if (!p.length) { text('Nobody else is here yet', W / 2, 290, 42); text('Friends in your room show up here', W / 2, 360, 32, { c: '#8f9a8c' }); }
     }
     return l;
   }
+  // screens that open on top of a tab: the rules, reporting somebody, "are you sure", and the owner's list
+  extra(text, key) {
+    const v = this.view;
+    if (v.is === 'rules') { ruleLines(54).forEach((t, i) => text(t, 26, 108 + i * 38, 33, { left: true })); key('agree', 'I will follow the rules', 32, 460, 640, 84); key('back', 'Back', 692, 460, 300, 84); }
+    else if (v.is === 'report') { text(`Report ${nameText(v.name)}`, W / 2, 124, 44, { c: '#e0c060' }); text('What did they do?', W / 2, 184, 34); WHYS.forEach((y, i) => key('why:' + i, y, 112 + (i % 2) * 410, 226 + (i >> 1) * 104, 390, 92)); key('back', 'Back', 362, 456, 300, 84); }
+    else if (v.is === 'sure') { text('Are you sure?', W / 2, 160, 66, { c: '#e0c060' }); text(v.text, W / 2, 250, 44); if (v.more) text(v.more, W / 2, 310, 34, { c: '#8f9a8c' }); key('yes', 'Yes', 112, 380, 390, 110); key('back', 'No', 522, 380, 390, 110); }
+    else if (v.is === 'desk') {
+      const d = this.room.desk, bans = v.bans, l = d ? (bans ? d.bans : d.reports) : [], n = 4, at = Math.min(v.at, Math.max(0, Math.ceil(l.length / n) - 1)); key('desk:0', 'Reports', 32, 92, 300, 66, !bans); key('desk:1', 'Bans', 346, 92, 300, 66, bans); key('back', 'Back', 776, 92, 216, 66);
+      if (!l.length) text(d ? 'The list is empty' : 'Loading...', W / 2, 310, 42); l.slice(at * n, at * n + n).forEach((r, i) => { const y = 176 + i * 74; text(nameText(r.name), 40, y + 33, 33, { left: true }); if (!bans) text(`${r.why} ${r.room}`, 400, y + 33, 33, { left: true }); key(`${bans ? 'unban' : 'rban'}:${r.tag}:${i}`, bans ? 'Unban' : 'Ban', 776, y, 216, 66); });
+      if (at > 0) key('page:-1', 'Newer', 32, 478, 300, 70); if ((at + 1) * n < l.length) key('page:1', 'Older', 346, 478, 300, 70);
+    }
+  }
   // what is under this spot of the screen (x and y in screen pixels)
   at(x, y) { return this.widgets().find(w => w.id && x >= w.x - 4 && x <= w.x + w.w + 4 && y >= w.y - 4 && y <= w.y + w.h + 4) || null; }
-  open(i) { this.tab = i; this.note = ''; this.stale = true; }
+  open(i) { this.tab = i; this.note = ''; this.view = null; this.stale = true; }
   slide(id, x) { const w = this.widgets().find(q => q.id === id); if (w?.t !== 'slider') return; const v = Math.max(0, Math.min(1, (x - w.x - 24) / (w.w - 48))), s = this.save; if (id[0] === 'f') { if (s.fur[+id[1]] === v) return; s.fur[+id[1]] = v; this.changed('fur'); } else { if (s.set[id] === v) return; s.set[id] = v; this.changed('set'); } this.stale = true; }
   press(id) {
-    const s = this.save, [k, v] = id.split(':'); this.note = ''; this.stale = true;
+    const s = this.save, [k, v] = id.split(':'), them = this.room.players.find(q => String(q.id) === v), ask = (w, d) => this.online?.(w, d); this.note = ''; this.stale = true;
     if (/^k.$/.test(id)) { if (this.code.length < CODE) this.code += id[1]; }
     else if (k === 'del') this.code = this.code.slice(0, -1);
-    else if (k === 'join' || k === 'make') this.note = k === 'join' && this.code.length < CODE ? `A code has ${CODE} letters or numbers` : 'Rooms are not switched on yet';
+    else if (k === 'join' || k === 'make') {
+      if (k === 'join' && this.code.length < CODE) this.note = `A code has ${CODE} letters or numbers`; else if (!this.online) this.note = 'Rooms are not switched on yet'; else if (this.room.busy) this.note = 'Connecting...';
+      else if (!s.agreed) this.view = { is: 'rules', next: k }; else ask(k, this.code);
+    } else if (k === 'agree') { const n = this.view?.next; this.view = null; s.agreed = true; this.changed('agreed'); if (n) ask(n, this.code); }
+    else if (k === 'leave') ask('leave');
+    else if (k === 'back') this.view = this.view?.back || null;
+    else if (k === 'report' && them) this.view = { is: 'report', id: them.id, name: them.name };
+    else if (k === 'why' && this.view) { const w = this.view; this.view = { is: 'sure', text: `Report ${nameText(w.name)}: ${WHYS[v]}`, more: 'They are not told. You will also block them', back: w, run: ['report', { id: w.id, why: WHYS[v] }] }; }
+    else if ((k === 'kick' || k === 'ban') && them) this.view = { is: 'sure', text: `${k === 'kick' ? 'Kick' : 'Ban'} ${nameText(them.name)}`, more: k === 'kick' ? 'They cannot come back to this room' : 'They cannot join any room', run: [k, { id: them.id }] };
+    else if (k === 'rban') { const q = this.room.desk?.reports.find(r => r.tag === v); if (q) this.view = { is: 'sure', text: `Ban ${nameText(q.name)}`, more: 'They cannot join any room', back: this.view, run: ['ban', { id: v }] }; }
+    else if (k === 'unban') ask('unban', { id: v });
+    else if (k === 'yes' && this.view?.run) { const [w, d] = this.view.run; this.view = this.view.back?.is === 'desk' ? this.view.back : null; ask(w, d); if (w === 'report') this.note = 'Reported. Thank you'; }
+    else if (k === 'desk') { this.view = { is: 'desk', bans: v === '1', at: 0 }; ask('desk'); } else if (k === 'page' && this.view) this.view.at = Math.max(0, this.view.at + +v);
     else if (/^n\d[+-]$/.test(id)) { const i = +id[1], d = id[2] === '+' ? 1 : -1, n = [FIRST.length, SECOND.length, 100][i]; do s.name[i] = wrap(s.name[i] + d, n); while (!goodName(s.name)); this.changed('name'); }
     else if (k === 'dice') { s.name = randomName(); this.changed('name'); }
     else if (k === 'ape') { s.fur = furFrom(0xa8633f); this.changed('fur'); }
     else if (k === 'lucky') { s.fur = [Math.random(), .35 + Math.random() * .65, .2 + Math.random() * .7]; this.changed('fur'); }
     else if (k === 'turn') { s.set.turn = v; this.changed('set'); } else if (k === 'edges') { s.set.edges = +v; this.changed('set'); } else if (k === 'blink') { s.set.blink = v === 'true'; this.changed('set'); }
-    else if (k === 'mute' || k === 'block') { const p = this.room.players.find(q => String(q.id) === v); if (p) { const f = k === 'mute' ? 'muted' : 'blocked'; p[f] = !p[f]; this.changed('players'); } }
+    else if (k === 'mute' || k === 'block') { if (them) { const f = k === 'mute' ? 'muted' : 'blocked'; them[f] = !them[f]; ask(k, { id: them.id, on: them[f] }); this.changed('players'); } }
   }
   draw(x) { // plain square letters and flat boxes
     this.stale = false; const box = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); }, size = px => Math.max(2, Math.round(px / 11));
