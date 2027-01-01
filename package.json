@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.mjs && node test-world.mjs",
+    "test": "node test.mjs && node test-world.mjs && node test-computer.mjs",
     "build": "node build.mjs"
   },
   "keywords": [],

@@ -1,16 +1,18 @@
 // All sounds are made in code, so there are no files to load.
-let ac;
+let ac, master, loud = .8;
+const out = () => { if (!master) { master = ac.createGain(); master.gain.value = loud / .8; master.connect(ac.destination); } return master; };
+export function volume(v) { loud = v; if (master) master.gain.value = v / .8; } // .8 is how loud the game always was
 export function wake() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} }
 function tone(f0, f1, len, type = 'sine', vol = .2, when = 0) {
   if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(out()); o.start(t); o.stop(t + len);
 }
 let nb;
 function noise(len, freq, vol) {
   if (!ac) return; if (!nb) { nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = nb; f.type = 'lowpass'; f.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f).connect(g).connect(out()); s.start(t); s.stop(t + len);
 }
 export const sfx = {
   tap: v => { noise(.09, 500, .15 + v * .4); tone(150, 60, .09, 'sine', .15 + v * .2); },
@@ -27,7 +29,7 @@ Object.assign(sfx, {
 });
 // Soft background sounds: falling water, waves, and crickets or birds.
 let falls, sea, next = 0;
-function loop(freq) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = 0; s.connect(f).connect(g).connect(ac.destination); s.start(); return g; }
+function loop(freq) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = 0; s.connect(f).connect(g).connect(out()); s.start(); return g; }
 export function ambient(nearFalls, nearSea, night, now) {
   if (!ac) return; if (!nb) noise(.01, 100, .001); falls ||= loop(1100); sea ||= loop(480); falls.gain.setTargetAtTime(nearFalls * .2, ac.currentTime, .3); sea.gain.setTargetAtTime(nearSea * .22 * (.6 + .4 * Math.sin(now * .0009)), ac.currentTime, .3);
   if (now > next) { next = now + (night ? 900 : 2600) + Math.random() * 3500; if (night) for (let i = 0; i < 5; i++) tone(4300, 4200, .03, 'sine', .018, i * .06); else { const f = 1900 + Math.random() * 1300; for (let i = 0; i < 3; i++) tone(f, f * (1.1 + Math.random() * .3), .09, 'sine', .022, i * .14); } }

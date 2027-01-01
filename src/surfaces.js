@@ -91,6 +91,14 @@ export function paint(kind, g, c, m, { fade = .2, blotch = .3, k = 0, freq = 2.3
   if (kind === 'fur') { const l = [g]; for (const s of [.5, 1]) { const h = g.clone(), q = h.attributes.position; for (let i = 0; i < q.count; i++) q.setXYZ(i, q.getX(i) + n.getX(i) * s * shell, q.getY(i) + n.getY(i) * s * shell, q.getZ(i) + n.getZ(i) * s * shell); h.attributes.k.array.fill(s); l.push(h); } g = mergeGeometries(l); g.kind = kind; }
   return g;
 }
+// Change one painted color to another on a finished model, keeping its light and dark patches.
+const shade = (c, o) => { c = new THREE.Color(c); const l = c.r * .3 + c.g * .59 + c.b * .11; return c.lerp(o.setRGB(l, l, l), .2); };
+export function dye(G, from, to) {
+  const a = shade(from, new THREE.Color()), b = shade(to, new THREE.Color());
+  G.traverse(m => { if (m.name !== 'fur') return; const g = m.geometry, c = g.attributes.color; let k = g.userData.dye;
+    if (!k) { k = g.userData.dye = new Float32Array(c.count); for (let i = 0; i < c.count; i++) { const s = c.getX(i) / a.r; k[i] = Math.abs(c.getY(i) - a.g * s) < .02 * s && Math.abs(c.getZ(i) - a.b * s) < .02 * s ? s : 0; } }
+    for (let i = 0; i < c.count; i++) if (k[i]) c.setXYZ(i, b.r * k[i], b.g * k[i], b.b * k[i]); c.needsUpdate = true; });
+}
 export function merge(list) {             // one mesh for each material
   const by = {}, G = new THREE.Group(); for (const g of list.flat()) (by[g.kind] ||= []).push(g);
   for (const k in by) { const m = new THREE.Mesh(mergeGeometries(by[k]), MAT[k]); m.name = k; G.add(m); } return G;

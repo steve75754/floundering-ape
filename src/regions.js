@@ -18,7 +18,7 @@ const strip = (x, y, z, sx, sy, sz, c, ry = 0, rz = 0, rx = 0) => plank(x, y, z,
 function house({ x, z, w, d, h = 3, turns = 0, wood = WOOD, roof = 0x6d7f78, rise = 1.7, door = 1.7 }) {
   const y = ground(x, z), a = turns * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), t = .22;
   const at3 = (lx, ly, lz) => v3(x + lx * c + lz * s, y + ly, z - lx * s + lz * c), sz = (a, b, e) => c ? [a, b, e] : [e, b, a];
-  const solid = (lx, ly, lz, a, b, e) => { const p = at3(lx, ly, lz); box(p.x, p.y, p.z, ...sz(a, b, e)); };
+  const solid = (lx, ly, lz, a, b, e, o) => { const p = at3(lx, ly, lz); box(p.x, p.y, p.z, ...sz(a, b, e), o); };
   const board = (lx, ly, lz, a, b, e, col) => { const p = at3(lx, ly, lz); strip(p.x, p.y, p.z, ...sz(a, b, e), col); };
   const rows = Math.round(h / .375), side = (lx, lz, a, e) => { solid(lx, h / 2, lz, a, h, e); for (let i = 0; i < rows; i++) { const o = (rnd() - .5) * .05, k = rnd() < .25 ? DARK : wood; board(lx + (e > a ? o * .5 : 0), (i + .5) * h / rows, lz + (a > e ? o * .5 : 0), a + (a > e ? .12 : 0), h / rows - .025, e + (e > a ? .12 : 0), k); } };
   const fw = (w - door) / 2;
@@ -92,6 +92,16 @@ function village() {
   const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Game Lodge');
   ['derby', 'race', 'hunt', 'run'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + i * 1.9, .95, -4.3, 0, 1); }); button(L, 'mode:stop', 4.6, .95, -4.3, 0, .8); label(L, 'Pick a game', 0, 2.1, -4.3, 3);
   person('bongo', L.at(-4.6, 0, -2.6), L.yaw + .5); for (const x of [-3.4, 3.4]) { table(L, x, 1.4); for (const k of [-.6, .6]) stool(L.at(x + k, 0, 2.3)); } banana(...L.at(0, 3.6, 1.8).toArray());
+
+  // the Driftbox: a computer knocked together from driftwood, with a sea-glass screen (see computer.js)
+  { const y = .94, z = -.8, sh = 1.5 * 560 / 1024, turn = -Math.PI / 2, brass = (lx, ly, lz, r, sx = 1) => { const p = L.at(lx, ly, lz); P.push(paint('pebble', S(2), 0xa98a4a, at(p.x, p.y, p.z, r, r, r * sx))); };
+    L.solid(5.2, .88, -.8, .38, 1.76, 1.96, { slick: true }); /* slick, so hands glide over it and dragging a slider never pushes you away */ for (let i = 0; i < 7; i++) L.board(5.2 + rnd() * .03, .14 + i * .25, -.8 + (rnd() - .5) * .08, .36, .24, 1.9 + rnd() * .12, [WOOD, 0x95806a, 0xa58a68, DARK][rnd() * 4 | 0]);
+    for (const k of [-1, 1]) { L.board(4.97, y + k * (sh / 2 + .05), z, .16, .1, 1.76, DARK); L.board(4.97, y, z + k * .83, .16, sh + .28, .15, DARK); for (const q of [-1, 1]) brass(4.88, y + k * (sh / 2 + .07), z + q * .83, .05); L.board(5.14, .06, -.8 + k * .8, .6, .14, .3, DARK); }
+    { const a = L.at(5.1, 1.8, -1.9), b = L.at(5.16, 1.88, -.8), c = L.at(5.1, 1.78, .3); P.push(paint('bark', tube([a, b, c], [.12, .15, .11], 10, 4, .15), 0x8c7a66)); for (const [e, s] of [[a, .12], [c, .11]]) P.push(paint('wood', S(1), 0xb89a72, at(e.x, e.y, e.z, s))); }
+    for (const [o, t] of [[-1.5, -.3], [-1.25, .25]]) { const a = L.at(5.15, 1.84, o), b = L.at(5.1, 2.24, o + t * .5), c = L.at(5.05, 2.49, o + t); P.push(paint('bark', tube([a, b, c], [.03, .022, .014], 7, 4, .2), 0x6f5f50)); brass(5.05, 2.51, o + t, .05); } // twig aerials
+    for (const [ly, lz, r] of [[.2, .1, .06], [.12, .0, .045], [.3, .13, .04], [.16, -1.7, .06], [.27, -1.74, .04]]) { const p = L.at(4.99, ly, lz); P.push(paint('pebble', new THREE.ConeGeometry(r, r * 1.3, 7), 0xc9bfae, new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), L.at(-1, 0, 0).sub(L.at(0, 0, 0)).normalize()), v3(1, 1, 1)))); } // barnacles
+    { const p = L.at(4.95, 2.02, .05); lamp(p.x, p.y, p.z, .11); } L.board(4.96, 1.68, -.8, .07, .22, 1.3, 0x775c42); label(L, 'The Driftbox', 4.9, 1.68, -.8, 1.15, turn);
+    const p = L.at(4.935, y, z); PLACES.computer = { x: p.x, y: p.y, z: p.z, yaw: L.yaw + turn, doll: L.at(4.6, 0, .55), dollYaw: L.yaw - 2.2 }; }
 
   const K = house({ x: -11, z: 72, w: 7, d: 6, turns: 2, h: 2.8, roof: 0x7a6a50 }); shopSign(K, "Nana's Kitchen"); table(K, 0, -.6, 3, .7); button(K, 'quest', -.5, .95, -.33, 0, .8); button(K, 'give', .6, .95, -.33, 0, .6); person('nana', K.at(0, 0, -1.6), K.yaw, .3);
   const sp = K.at(2.2, 0, -2); P.push(paint('pebble', new THREE.CylinderGeometry(.4, .3, .5, 16), 0x4a4540, at(sp.x, sp.y + .45, sp.z))); glow(new THREE.CircleGeometry(.36, 16), 0xc98a3c, at(sp.x, sp.y + .68, sp.z, 1, 1, 1, -Math.PI / 2)); ball(sp.x, sp.y + .4, sp.z, .4);

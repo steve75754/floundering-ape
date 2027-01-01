@@ -3,8 +3,9 @@ import { Mover, ground, query, hit, focus } from './physics.js';
 import { Fishing, FISH, RODS, pick, lair, moveLair, perks } from './fishing.js';
 import { Modes, RINGS, MEDALS } from './modes.js';
 import { buildWorld, makeFrog, makeFish, makeMonkey, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
-import { S, SUN, HAZE, merge, paint, at, tube } from './surfaces.js';
-import { sfx, wake, ambient } from './sound.js';
+import { S, SUN, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
+import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
+import { sfx, wake, ambient, volume } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
 const V = THREE.Vector3, $ = id => document.getElementById(id);
 
@@ -22,8 +23,9 @@ const fit = () => { if (renderer.xr.isPresenting) return; renderer.setSize(inner
 addEventListener('resize', fit); fit();
 
 // ---------- saved progress ----------
-const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false };
+const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false, name: null, fur: null, set: null };
 try { Object.assign(save, JSON.parse(localStorage.getItem('monkey-lake') || '{}')); } catch {}
+if (!goodName(save.name)) save.name = randomName(); if (!goodFur(save.fur)) save.fur = furFrom(FUR); save.set = goodSettings(save.set); volume(save.set.volume);
 const store = () => { try { localStorage.setItem('monkey-lake', JSON.stringify(save)); } catch {} drawInfo(); };
 
 // ---------- text panels ----------
@@ -167,9 +169,42 @@ const wallFish = []; museum = () => FISH.forEach((f, i) => {
   if (got && !w.m) { w.m = makeFish({ ...f, len: f.sly ? .8 : 1 }); w.m.position.set(s.x + Math.sin(s.yaw) * .1, s.y + .05, s.z + Math.cos(s.yaw) * .1); w.m.rotation.set(0, s.yaw + Math.PI / 2, 0); if (f.sly) { w.m.rotation.set(0, s.yaw, 0); w.m.rotateX(Math.PI / 2); w.m.rotateY(Math.PI / 2); } w.m.scale.setScalar(.95); scene.add(w.m); }
 }); 
 
+// ---------- the Driftbox computer ----------
+const PC = world.places.computer, PCW = 1.5, KEY = [PH + 50, PH + 190], PCH = PCW * PH / PW; let doll, dyed = 0, saveSoon = 1, drawnAt = 0;
+function recolor() { const c = furHex(save.fur); for (const m of [...hands, ...arms, body, twin, doll]) if (m) dye(m, FUR, c); dyed = 0; } // the mirror's hands share these, so they change too
+const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed = 1; if (what === 'set') volume(save.set.volume); });
+const pcScreen = panel(PW, PH, PCW); pcScreen.position.set(PC.x, PC.y, PC.z); pcScreen.rotation.y = PC.yaw; scene.add(pcScreen);
+const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.28, .17, .14), 0xb39a7c)]), l = panel(256, 150, .265); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - 2) * .3, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
+function drawKeys() { pcKeys.forEach((g, i) => g.l.draw((x, w, h) => { const on = pc.tab === i; if (on) card(x, 4, 4, w - 8, h - 8, '#e29a4a'); if (!on) card(x, 4, 4, w - 8, h - 8, '#4a3120b0'); write(x, TABS[i], w / 2, h / 2, 56, on ? '#3a2110' : '#fff0cf', w - 24); })); } drawKeys();
+// where a point is on the computer: pixels across and down, and how far in front of the glass
+function pcSpot(p) { const c = Math.cos(PC.yaw), s = Math.sin(PC.yaw), x = p.x - PC.x, z = p.z - PC.z; return [((x * c - z * s) / PCW + .5) * PW, (.5 - (p.y - PC.y) / PCH) * PH, x * s + z * c]; }
+function pcTouch(x, y) { // returns the slider being held, if it is one
+  if (y > PH + 20) { const i = Math.floor(x / PW * 5); if (i < 0 || i > 4 || y < KEY[0] || y > KEY[1]) return null; if (i !== pc.tab) { pc.open(i); drawKeys(); } sfx.tap(.4); return null; }
+  const w = pc.at(x, y); if (!w) return null; if (w.t === 'slider') { pc.slide(w.id, x); return w.id; } pc.press(w.id); sfx.tap(.4); return null;
+}
+const pcHand = [{}, {}];
+function runComputer(dt, now) {
+  const on = player.head.distanceTo(pcScreen.position) < 9; pcScreen.visible = on; doll.visible = on && pc.tab === 2;
+  if (on && xr()) player.hands.forEach((h, i) => {
+    const q = pcHand[i]; if (!h.last) { q.in = false; return; } const [x, y, d] = pcSpot(h.last), over = x > -20 && x < PW + 20 && y > -20 && y < KEY[1];
+    if (!over || d > .18 || d < -.3) { q.in = false; q.slide = null; q.key = null; return; }
+    if (!q.in && d < .13) { q.in = true; if (now - (q.t || 0) > 160) { q.t = now; q.slide = pcTouch(x, y); q.key = y > KEY[0] ? Math.floor(x / PW * 5) : null; buzz(i, .5, 40); } } else if (q.slide) pc.slide(q.slide, x);
+  }); else pcHand.forEach(q => q.in = false);
+  if (on) pcKeys.forEach((g, i) => g.position.z += ((pcHand.some(q => q.in && q.key === i) ? -.03 : pc.tab === i ? 0 : .02) - g.position.z) * .3);
+  if (dyed) recolor(); if (on && pc.stale && now - drawnAt > 70) { drawnAt = now; pcScreen.draw(x => pc.draw(x)); }
+  if (doll.visible) doll.rotation.y = PC.dollYaw + Math.sin(now * .0008) * .5;
+  if (saveSoon && (saveSoon -= dt) <= 0) { saveSoon = 0; store(); }
+}
+// without a headset: press whatever you are looking at
+function pcLook() { if (!pcScreen.visible) return false; const look = camera.getWorldDirection(new V()), n = new V(Math.sin(PC.yaw), 0, Math.cos(PC.yaw)), d = look.dot(n); if (d > -.2) return false; const t = (pcScreen.position.clone().sub(player.head).dot(n)) / d; if (t < 0 || t > 3.2) return false; const [x, y] = pcSpot(player.head.clone().addScaledVector(look, t)); if (x < 0 || x > PW || y < 0 || y > KEY[1]) return false; pcTouch(x, y); return true; }
+
+// dark edges while moving fast, which helps people who get dizzy
+const edge = new THREE.Mesh(new THREE.SphereGeometry(.4, 24, 16).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, uniforms: { s: { value: 0 }, b: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float s,b; varying vec3 p; void main(){ float a=acos(clamp(-normalize(p).z,-1.,1.)),i=mix(.95,.42,s); gl_FragColor=vec4(.04,.03,.03,max(b,smoothstep(i,i+.3,a)*min(1.,s*3.))); }' })); edge.renderOrder = 20; edge.visible = false; edge.frustumCulled = false; rig.add(edge);
+function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, go = playing && xr(), v = player.vel.length(), want = go && q.edges ? Math.min(1, Math.max(0, (v - (q.edges > 1 ? 1.5 : 3.5)) / 5) + (turning ? .5 : 0)) * (q.edges > 1 ? 1 : .6) : 0, k = Math.min(1, dt * 7); u.s.value += (want - u.s.value) * k; u.b.value += ((go && q.blink && player.flight ? 1 : 0) - u.b.value) * k; edge.visible = u.s.value > .03 || u.b.value > .02; if (edge.visible) { edge.position.copy(headL); edge.quaternion.copy(headQ); } }
+
 // ---------- the magic mirror: really a second monkey in a hidden room, copying you ----------
 let twin, twinHands = [], twinArms = []; const MIR = world.places.mirror;
-function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); }
+function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); }
 
 // ---------- game modes ----------
 const modes = new Modes({ say: (t, s) => say(t, s), win: c => { save.coins += c; store(); }, sound: n => sfx[n]?.(), best: save.best });
@@ -255,7 +290,7 @@ cv.addEventListener('mousedown', () => { if (!playing || touch) return; if (docu
 addEventListener('mouseup', () => mouse = false);
 addEventListener('mousemove', e => { if (xr() || touch || !playing || (document.pointerLockElement !== cv && !mouse)) return; player.yaw -= e.movementX * .0025; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * .0025)); });
 function interact() {
-  if (!playing) return; let b; const f = frogs.find(f => f.m.position.distanceTo(player.head) < 1.8);
+  if (!playing || pcLook()) return; let b; const f = frogs.find(f => f.m.position.distanceTo(player.head) < 1.8);
   if (f) { const look = camera.getWorldDirection(new V()); frogs.slice().sort((a, b) => b.m.position.clone().sub(player.head).normalize().dot(look) - a.m.position.clone().sub(player.head).normalize().dot(look)).slice(0, 1).forEach(ribbit); }
   else if ((b = nearButton())) b.press(); else if (player.head.distanceTo(world.places.bell) < 2.2) ringBell(); else if (!grabFish(player.head, 1, 1.7)) say('Nothing to grab here', 1.5);
 }
@@ -275,7 +310,7 @@ function frame(now, xf) {
   const raw = now - prevT, dt = Math.min(.033, Math.max(.001, raw / 1000)); prevT = now;
   // if frames come late for a few seconds, draw less
   if (playing && raw < 250) { slow = Math.max(0, slow + (raw > (xr() ? 16 : 24) ? 1 : -.5)); if (slow > 150) { slow = 0; if (!xr() && ratio > 1) renderer.setPixelRatio(ratio = Math.max(1, ratio - .5)); else world.simpler(); } } world.animate(dt);
-  let trig = false, grips = [false, false], local = [null, null], turn = 0, A = false, B = false;
+  let spin = false, trig = false, grips = [false, false], local = [null, null], turn = 0, A = false, B = false;
   if (xf && xr()) {
     const ref = renderer.xr.getReferenceSpace(), vp = xf.getViewerPose(ref);
     if (vp) { headL.copy(vp.transform.position); headQ.copy(vp.transform.orientation); }
@@ -286,7 +321,7 @@ function frame(now, xf) {
       grips[i] = b[1]?.value > .5;
       if (i) { trig = b[0]?.value > .5; A = !!b[4]?.pressed; B = !!b[5]?.pressed; turn = src.gamepad.axes[2] || 0; }
     }
-    if (Math.abs(turn) > .7 && !was.turn && player.headLocal) player.turn(-Math.sign(turn) * Math.PI / 6);
+    const how = save.set.turn, D = Math.PI / 180; spin = how === 'smooth' && Math.abs(turn) > .2; if (player.headLocal) { if (how === 'snap' && Math.abs(turn) > .7 && !was.turn) player.turn(-Math.sign(turn) * snapAngle(save.set) * D); else if (spin) player.turn(-turn * smoothSpeed(save.set) * D * dt); }
     was.turn = Math.abs(turn) > .4;
     if (A && !was.a) { rodOut = !rodOut; if (!rodOut) fishing.reset(); } was.a = A; if (B && !was.b) modes.stop(); was.b = B;
     if (rodOut) grips[1] = false;    // that hand is busy with the rod
@@ -362,13 +397,13 @@ function frame(now, xf) {
     const near = xr() && player.hands.some(h => h.last && h.last.distanceTo(tmp.copy(f.m.position).setY(f.y + .11)) < .2); if (near && !f.near) ribbit(f); f.near = near;
     f.t = Math.max(0, f.t - dt); const q = f.t ? Math.sin(f.t / .6 * Math.PI) : 0, b = Math.sin(now * .003 + i) * .02; f.m.position.y = f.y + q * .14; f.m.scale.set(1 - q * .1 + b, 1 + q * .25 + b, 1 - q * .1 + b);
   });
-  life(now, dt, look, side);
+  life(now, dt, look, side); runComputer(dt, now); comfort(dt, spin);
   world.keeper.rotation.z = Math.sin(now * .002) * .04;
   if (player.swimming !== wet) { wet = player.swimming; sfx.splash(); }
 
   // messages
   // turn your left palm towards your face to see your bag
-  tmp.set(0, -1, 0).applyQuaternion(hands[0].quaternion); tmp2.subVectors(player.head, hands[0].position).normalize(); info.visible = xr() && hands[0].visible && tmp.dot(tmp2) > (info.visible ? .1 : .25);
+  tmp.set(0, -1, 0).applyQuaternion(hands[0].quaternion); tmp2.subVectors(player.head, hands[0].position).normalize(); info.visible = xr() && hands[0].visible && player.head.distanceTo(pcScreen.position) > 1.8 && tmp.dot(tmp2) > (info.visible ? .1 : .25);
   if (info.visible) { info.position.copy(hands[0].position).addScaledVector(tmp, .07); info.position.y += .12; info.lookAt(player.head); }
   msgT -= dt; const ten = fl === 'hooked' ? Math.round(fishing.tension * 30) : -1, text = msgT > 0 ? msg : '', key = text + ten;
   if (key !== lastToast) { lastToast = key; toast.draw((x, w) => { if (text) { card(x, 20, 10, w - 40, 110, '#14505ce8'); write(x, text, w / 2, 66, 48, '#fff', 940); } if (ten >= 0) { card(x, 212, 145, 600, 56, '#14505ce8'); card(x, 220, 153, Math.max(30, 584 * ten / 30), 40, ten > 20 ? '#ff4b3a' : ten > 11 ? '#ffc23d' : '#62d26f'); write(x, 'line', w / 2, 174, 30); } }); }
@@ -376,4 +411,4 @@ function frame(now, xf) {
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, hemi, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { pc, pcScreen, pcTouch, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, hemi, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
