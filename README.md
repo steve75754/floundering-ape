@@ -17,6 +17,9 @@ Fishing derby, ring race, and two kinds of tag. Press B to stop a game.
 ## The computer
 A wooden computer in the games house. Press it with your hands to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. The ROOM and PLAYERS screens are there, but playing with friends is not connected yet.
 
+## Rules
+The code of conduct is on the big board by the start. The words are in `src/rules.js`. The plan for playing together, with reporting, kicking and banning, is in `MULTIPLAYER.md`.
+
 ## Working on it
 - `npm ci` installs what it needs
 - `npm test` checks the map, the fish and the game modes

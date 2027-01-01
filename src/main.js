@@ -4,6 +4,7 @@ import { Fishing, FISH, RODS, pick, lair, moveLair, perks } from './fishing.js';
 import { Modes, RINGS, MEDALS } from './modes.js';
 import { buildWorld, makeFrog, makeFish, makeMonkey, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
 import { S, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
+import { ruleLines, wrap } from './rules.js';
 import { blocky, boards, fit as fitText } from './retro.js';
 import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
 import { sfx, wake, ambient, volume } from './sound.js';
@@ -36,7 +37,6 @@ const dark = (x, w, h) => { x.fillStyle = '#26231d'; x.fillRect(0, 0, w, h); };
 
 // a board with plain square letters painted on it
 function plate(w, h, size, rows, tone) { const m = panel(w, h, size); m.material.map.magFilter = THREE.NearestFilter; m.material.map.generateMipmaps = true; m.write = (l, c = tone) => m.draw(x => { boards(x, w, h, rows, c); l.forEach(([t, y, s = 1, c = '#1d1813']) => blocky(x, t, w / 2, y, s, c)); }); return m; }
-const wrap = (s, n) => s.split(' ').reduce((l, w) => { const e = l[l.length - 1]; if (e !== undefined && (e + ' ' + w).length <= n) l[l.length - 1] = e + ' ' + w; else l.push(w); return l; }, []); // split into lines of n letters
 const toast = panel(1024, 256, .8); toast.material.depthTest = false; toast.renderOrder = 9; scene.add(toast);
 let msg = '', msgT = 0, lastToast = '';
 function say(s, t = 3) { msg = s; msgT = t; }
@@ -50,6 +50,9 @@ function drawInfo() {
 let buttons, museum;
 const sign = plate(184, 150, 2.1, 7, [158, 146, 122]); sign.position.set(world.board.x, world.board.y + 1.5, world.board.z); sign.rotation.y = .5; scene.add(sign);
 sign.write([['HOW TO PLAY', 8, 2], ['PUSH THE GROUND: MOVE', 34], ['GRIP: HOLD ON', 49], ['TRIGGER + SWING: CAST', 64], ['BITE: PULL THE ROD UP', 79], ['HOLD TRIGGER: REEL', 94], ['BIG FISH: HOLD ON TIGHT', 109], ['A: ROD   B: STOP GAME', 124], ['LEFT PALM UP: BAG', 139]]);
+
+const rules = plate(212, 172, 2.9, 8, [158, 146, 122]); { const r = world.rules; rules.position.set(r.x, r.y, r.z); rules.rotation.y = r.turn; scene.add(rules); }
+rules.write([['CODE OF CONDUCT', 7, 2, '#6a2418'], ...ruleLines().map((t, i) => [t, 28 + i * 11])]);
 
 const title = plate(150, 60, 4.2, 4, [104, 86, 66]); { const t = world.sign; title.position.set(t.x + Math.sin(t.turn) * .2, t.y, t.z + Math.cos(t.turn) * .2); title.rotation.y = t.turn; scene.add(title); }
 title.write([['FLOUNDERING', 9, 2, '#d8d2c0'], ['APE', 30, 4, '#d8d2c0']]);

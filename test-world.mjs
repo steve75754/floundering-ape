@@ -2,6 +2,7 @@
 import { Vector3 as V, Scene } from 'three';
 import { Mover, SHAPES, ground, waterAt, query, hit } from './src/physics.js';
 import { buildWorld } from './src/world.js';
+import { RULES, ruleLines } from './src/rules.js';
 import { Modes, RINGS, Bot, GREEN, GREEN_R } from './src/modes.js';
 import { FISH, zoneOf, pick, perks } from './src/fishing.js';
 let seed = 5; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // same luck every run
@@ -32,6 +33,8 @@ const climb = (name, x, z, holds, goal, out) => { const m = make(x, holds[0].y -
   for (let i = 0; i < holds.length && good; i++) { const a = i % 2, o = 1 - a; if (i) for (let k = 0; k < 50; k++) { const want = holds[i - 1].clone().lerp(holds[i], .6).add(out(holds[i]).multiplyScalar(.38)).setY(holds[i - 1].y + .3); h[o].lerp(m.hands[o].last.clone().sub(want).clampLength(0, .8).add(Hh), .15); m.update(dt, Hh, h, g); } g[a] = false; for (let k = 0; k < 45; k++) { h[a].lerp(holds[i].clone().sub(m.head).clampLength(0, .85).add(Hh), .25); m.update(dt, Hh, h, g); } g[a] = true; for (let k = 0; k < 3; k++) m.update(dt, Hh, h, g); if (!m.hands[a].held) { good = false; ok(name, false, `missed hold ${i} at ${m.hands[a].last.toArray().map(x => x.toFixed(2))} wanted ${holds[i].toArray().map(x => x.toFixed(2))}`); } g[o] = false; } if (good) ok(name, m.head.y > goal, m.head.y); };
 { const y = ground(0, 72); climb('bell tower can be climbed', 0, 70.05, Array.from({ length: 20 }, (_, i) => new V(0, y + 1 + i * .5, 70.42)), y + 9.6, () => new V(0, 0, -1)); }
 { const c = [-59, -31], y = ground(...c); climb('lighthouse can be climbed', c[0] + 2.1, c[1] + .6, Array.from({ length: 12 }, (_, i) => { const a = .3 + i * .33; return new V(c[0] + Math.cos(a) * 1.8, y + 1.2 + i * .95, c[1] + Math.sin(a) * 1.8); }), y + 10.6, h => new V(h.x - c[0], 0, h.z - c[1]).normalize()); }
+// the rules board
+{ const l = ruleLines(), r = w.rules, n = new V(Math.sin(r.turn), 0, Math.cos(r.turn)), p = new V(r.x, r.y, r.z); ok('every rule fits on the board', RULES.length === 7 && l.every(t => t.length === 33) && 28 + l.length * 11 <= 172, l.length); ok('nothing stands in front of the rules', [.5, 1, 2, 3].every(d => query(p.clone().addScaledVector(n, d)) > .25)); ok('you can walk from the start to the rules', walk(make(0, 1.5, 22.5), [[r.x + n.x * 1.6, r.z + n.z * 1.6]])); }
 // fish everywhere
 for (const z of ['cove', 'swamp', 'cave', 'night', 'shallow', 'deep', 'falls', 'pond']) ok(`fish live in: ${z}`, pick(z)?.zone === z);
 ok('zones are in the right places', zoneOf(new V(-70, 0, 2)) === 'cove' && zoneOf(new V(63, 0, 4)) === 'swamp' && zoneOf(new V(4, 0, -66)) === 'cave' && zoneOf(new V(0, 0, 5)) !== 'cove'); ok('water in cove and cave', waterAt(new V(-70, 0, 2)) === 0 && waterAt(new V(4, 0, -66)) === 0 && waterAt(new V(-12, .6, -60)) === null);

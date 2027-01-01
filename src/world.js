@@ -134,6 +134,7 @@ export function buildWorld(scene) {
   limb([v3(-17.4, 1.35, 0), v3(-14, 1.19, 0), v3(-10.6, 1.03, 0)], [.17, .13, .09], bc); limb([v3(-17.2, 3.4, 0), v3(-15, 3.2, .6), v3(-13.4, 2.8, 1.4)], [.16, .12, .07], bc);
   for (const [x, y, z, r] of [[-16.8, 6.3, .1, 1.9], [-15.6, 5.8, 1, 1.4], [-18, 5.9, -1, 1.5], [-17.6, 5.6, 1.5, 1.3], [-15.8, 6.2, -1.2, 1.3], [-13.3, 3, 1.5, .8], [-10.5, 1.35, 0, .5]]) leaves(x, y, z, r);
   tree(-4.6, -5.2); rock(-2.7, -4, .6);
+  PLACES.clear.push([-4.4, 23.4, 3.2]); // keep the rules board in view
   const plain = [], spots = [[17, -43], [0, 22], [6.5, 22], [-17.6, 0], [6, -21], [0, 14], [4.5, 17.6]], road = (x, z) => { let d = 99; for (const l of PATHS) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], bx = l[i][0] - ax, bz = l[i][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)); d = Math.min(d, Math.hypot(x - ax - bx * t, z - az - bz * t)); } return d; };
   for (let n = 0, k = 0; n < 92 && k < 5000; k++) {
     const a = rnd() * 6.283, r = n < 24 ? 21 + rnd() * 20 : 38 + rnd() * 50, x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -145,6 +146,11 @@ export function buildWorld(scene) {
   ladder(v3(sx + 2.5, ground(sx + 2.5, sz + .6), sz + .6), v3(sx + 1.62, sy + 3.25, sz + .6));
   for (let i = 0; i < 230; i++) { const a = rnd() * 6.283, d = Math.sqrt(400 + rnd() * 6200), x = Math.cos(a) * d, z = Math.sin(a) * d; if (ground(x, z) < .5 || x < seaAt(z) + 7 || PLACES.clear.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2]) || Math.hypot(x, z) < shore(x, z) + 1.5 || (z < -18 && Math.abs(x) < 12) || road(x, z) < 2.2 || Math.hypot(x - 5, z - 21) < 6) continue; const y = ground(x, z), s = .7 + rnd() * .7; for (let k = 0; k < 3; k++) P.push(paint('r_leaf', new THREE.PlaneGeometry(s * 1.5, s), 0xffffff, at(x + (rnd() - .5) * .4, y + s * .32, z + (rnd() - .5) * .4, 1, 1, 1, (rnd() - .5) * .7, k * 1.05 + rnd()), { fade: 0, each: q => q.setScalar(1 + rnd() * .1) })); }
   for (const a of [.3, .9, 2.2, 2.6, 3.7, 4.1, 5.4, 5.9]) { const r = shore(Math.cos(a), Math.sin(a)) + .2, s = .4 + rnd() * rnd() * 1.3; rock(Math.cos(a) * r, Math.sin(a) * r, s); for (let j = 0; j < 2; j++) { const b = a + (rnd() - .5) * .16, q = r + .4 + rnd() * .9; rock(Math.cos(b) * q, Math.sin(b) * q, .16 + rnd() * .22); } }
+
+  // the rules, on a big board by the start
+  const ruleTurn = 1.4, rules = v3(-5.9, ground(-5.9, 23.7) + 1.75, 23.7), along = v3(Math.cos(ruleTurn), 0, -Math.sin(ruleTurn));
+  for (const k of [-1.3, 1.3]) { const p = rules.clone().addScaledVector(along, k); post(v3(p.x, ground(p.x, p.z) - .3, p.z), v3(p.x, rules.y + 1.3, p.z), .09); }
+  for (let i = 0; i < 6; i++) { const y = rules.y - 1 + i * .4; capsule(v3(rules.x, y, rules.z).addScaledVector(along, -1.4), v3(rules.x, y, rules.z).addScaledVector(along, 1.4), .15); plank(rules.x + Math.sin(ruleTurn) * .1, y, rules.z + Math.cos(ruleTurn) * .1, 2.96, .39, .08, 0x94866c, ruleTurn); }
 
   // ---------- one picture of the whole ground: soft contact shadows, grass or sand, dirt, large blotches ----------
   const W = 200, M = 1024, onCliff = (x, z) => z < -22.8 && z > -44.2 && Math.abs(x) < 10.2, inCave = (x, z) => Math.abs(x) < 18 && z < -47 && z > -83.5;
@@ -204,6 +210,6 @@ export function buildWorld(scene) {
   let level = 0, reach = 1; const simpler = () => { if (level > 2) return false; reach = [.8, .62, .48][level++]; return level; };
   const lod = p => { for (const m of chunks) { const b = m.geometry.boundingSphere; m.visible = p.distanceTo(b.center) - b.radius < m.far * reach; } };
   const night = on => { sky.material.uniforms.s.value = on ? NIGHT : SKY2; LUM.value.set(on ? 0x6f7fa8 : 0xffffff); HAZE.set(on ? 0x20263f : 0xaab3b0); return HAZE; };
-  return { animate, keeper, simpler, lod, night, places: PLACES, sign: { x: nx, y: ny + 2.24, z: nz, turn }, board: signs };
+  return { animate, keeper, simpler, lod, night, places: PLACES, sign: { x: nx, y: ny + 2.24, z: nz, turn }, board: signs, rules: { x: rules.x + Math.sin(ruleTurn) * .16, y: rules.y, z: rules.z + Math.cos(ruleTurn) * .16, turn: ruleTurn } };
 }
 const FARC = new THREE.Color(0x9a9a92);
