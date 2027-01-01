@@ -236,6 +236,17 @@ function runComputer(dt, now) {
 // without a headset: press whatever you are looking at
 function pcLook() { if (!pcScreen.visible) return false; const look = camera.getWorldDirection(new V()), n = new V(Math.sin(PC.yaw), 0, Math.cos(PC.yaw)), d = look.dot(n); if (d > -.2) return false; const t = (pcScreen.position.clone().sub(player.head).dot(n)) / d; if (t < 0 || t > 3.2) return false; const [x, y] = pcSpot(player.head.clone().addScaledVector(look, t)); if (x < 0 || x > PW || y < 0 || y > KEY[1]) return false; pcTouch(x, y); return true; }
 
+// on a phone: tap the computer to step up to it, then tap the keys with your finger
+let pcUse = false, pcTold = false; const pcRay = new THREE.Raycaster();
+function pcTap(x, y, far) { // where a tap on the glass lands on the computer, or null
+  if (!pcScreen.visible) return null; pcRay.setFromCamera(tmp.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0), camera); const o = pcRay.ray.origin, d = pcRay.ray.direction, n = new V(Math.sin(PC.yaw), 0, Math.cos(PC.yaw)), k = d.dot(n); if (k > -.1) return null;
+  const t = pcScreen.position.clone().sub(o).dot(n) / k; if (t < 0 || t > far) return null; const s = pcSpot(o.clone().addScaledVector(d, t)); return s[0] < -20 || s[0] > PW + 20 || s[1] < -60 || s[1] > KEY[1] + 20 ? null : s;
+}
+function useComputer(on) { if (pcUse === on) return; pcUse = on; mouse = false; for (const k in keys) keys[k] = false; stick.x = stick.z = 0; fishing.reset(); for (const b of ['bRod', 'bJump', 'bHold', 'bGrab']) $(b).hidden = on; $('tipm').hidden = on; $('bAway').hidden = !on; if (on) { msgT = 0; sfx.tap(.5); } }
+function pcHold() { // stand still, straight in front, far enough away to see all of it
+  if (xr() || !pcScreen.visible) return useComputer(false); const t = Math.tan(camera.fov * Math.PI / 360), d = Math.min(3, Math.max(.84 / (t * camera.aspect), .68 / t)); player.pos.x = PC.x + Math.sin(PC.yaw) * d; player.pos.z = PC.z + Math.cos(PC.yaw) * d; player.vel.x = player.vel.z = 0; player.yaw = PC.yaw; pitch = Math.atan2(PC.y - .13 - player.pos.y - 1.2, d);
+}
+
 // dark edges while moving fast, which helps people who get dizzy
 const edge = new THREE.Mesh(new THREE.SphereGeometry(.4, 24, 16).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, uniforms: { s: { value: 0 }, b: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float s,b; varying vec3 p; void main(){ float a=acos(clamp(-normalize(p).z,-1.,1.)),i=mix(.95,.42,s); gl_FragColor=vec4(.04,.03,.03,max(b,smoothstep(i,i+.3,a)*min(1.,s*3.))); }' })); edge.renderOrder = 20; edge.visible = false; edge.frustumCulled = false; rig.add(edge);
 function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, go = playing && xr(), v = player.vel.length(), want = go && q.edges ? Math.min(1, Math.max(0, (v - (q.edges > 1 ? 1.5 : 3.5)) / 5) + (turning ? .5 : 0)) * (q.edges > 1 ? 1 : .6) : 0, k = Math.min(1, dt * 7); u.s.value += (want - u.s.value) * k; u.b.value += ((go && q.blink && player.flight ? 1 : 0) - u.b.value) * k; edge.visible = u.s.value > .03 || u.b.value > .02; if (edge.visible) { edge.position.copy(headL); edge.quaternion.copy(headQ); } }
@@ -305,24 +316,28 @@ const touch = matchMedia('(pointer: coarse)').matches, stick = { x: 0, z: 0 }; d
 const cv = renderer.domElement;
 if (touch) {
   // left half of the screen: a joystick where your thumb lands. Right half: drag to look.
-  let mv = null, lk = null; const ring = $('ring'), knob = $('knob');
+  let mv = null, lk = null, sl = null, tap = null; const ring = $('ring'), knob = $('knob');
   for (const e of ['touchstart', 'touchmove']) cv.addEventListener(e, x => x.preventDefault(), { passive: false });
   cv.addEventListener('pointerdown', e => { if (!playing) return; cv.setPointerCapture(e.pointerId);
+    if (pcUse) { const s = pcTap(e.clientX, e.clientY, 9), id = s && pcTouch(s[0], s[1]); if (id) sl = { id: e.pointerId, key: id }; return; }
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
     if (e.clientX < innerWidth * .45 && !mv) { mv = { id: e.pointerId, x: e.clientX, y: e.clientY }; ring.hidden = false; ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; } else if (!lk) lk = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   cv.addEventListener('pointermove', e => {
+    if (sl?.id === e.pointerId) { const s = pcTap(e.clientX, e.clientY, 9); if (s) pc.slide(sl.key, s[0]); return; }
     if (mv?.id === e.pointerId) { const x = e.clientX - mv.x, y = e.clientY - mv.y, k = Math.min(1, 50 / (Math.hypot(x, y) || 1)); stick.x = x * k / 50; stick.z = y * k / 50; knob.style.transform = `translate(${x * k}px,${y * k}px)`; }
     if (lk?.id === e.pointerId) { player.yaw -= (e.clientX - lk.x) * .006; pitch = Math.max(-1.5, Math.min(1.5, pitch - (e.clientY - lk.y) * .006)); lk.x = e.clientX; lk.y = e.clientY; } });
-  const up = e => { if (mv?.id === e.pointerId) { mv = null; stick.x = stick.z = 0; knob.style.transform = ''; ring.hidden = true; } if (lk?.id === e.pointerId) lk = null; };
+  const up = e => { if (mv?.id === e.pointerId) { mv = null; stick.x = stick.z = 0; knob.style.transform = ''; ring.hidden = true; } if (lk?.id === e.pointerId) lk = null; if (sl?.id === e.pointerId) sl = null;
+    if (tap?.id === e.pointerId) { if (e.type === 'pointerup' && playing && !pcUse && performance.now() - tap.t < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 14 && pcTap(e.clientX, e.clientY, 6)) useComputer(true); tap = null; } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   const press = (id, down, lift = () => {}) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { b.classList.remove('on'); lift(); }); b.addEventListener('contextmenu', e => e.preventDefault()); };
   press('bRod', () => mouse = true, () => mouse = false); press('bJump', () => keys.Space = true, () => keys.Space = false);
-  press('bHold', () => keys.KeyE = true, () => keys.KeyE = false); press('bGrab', interact); press('bBuy', () => stopGame());
+  press('bHold', () => keys.KeyE = true, () => keys.KeyE = false); press('bGrab', interact); press('bBuy', () => stopGame()); press('bAway', () => useComputer(false));
 } let playing = false;
 cv.addEventListener('mousedown', () => { if (!playing || touch) return; if (document.pointerLockElement !== cv) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} } mouse = true; });
 addEventListener('mouseup', () => mouse = false);
 addEventListener('mousemove', e => { if (xr() || touch || !playing || (document.pointerLockElement !== cv && !mouse)) return; player.yaw -= e.movementX * .0025; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * .0025)); });
 function interact() {
-  if (!playing || pcLook()) return; let b; const f = frogs.find(f => f.m.position.distanceTo(player.head) < 1.8);
+  if (!playing) return; if (touch && pcTap(innerWidth / 2, innerHeight / 2, 4)) return useComputer(true); if (pcLook()) return; let b; const f = frogs.find(f => f.m.position.distanceTo(player.head) < 1.8);
   if (f) { const look = camera.getWorldDirection(new V()); frogs.slice().sort((a, b) => b.m.position.clone().sub(player.head).normalize().dot(look) - a.m.position.clone().sub(player.head).normalize().dot(look)).slice(0, 1).forEach(ribbit); }
   else if ((b = nearButton())) b.press(); else if (player.head.distanceTo(world.places.bell) < 2.2) ringBell(); else if (!grabFish(player.head, 1, 1.7)) say('Nothing to grab here', 1.5);
 }
@@ -363,6 +378,8 @@ function frame(now, xf) {
   } else if (!xr()) {
     headL.set(0, 1.2, 0); trig = mouse && playing; rodOut = true;
     tmp.set((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), 0, (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)).normalize().add(tmp2.set(stick.x, 0, stick.z)).applyAxisAngle(UP, player.yaw);
+    if (touch && playing && !pcTold && pcScreen.visible && player.head.distanceTo(pcScreen.position) < 5) { pcTold = true; say('Tap the computer to use it', 5); }
+    if (pcUse) pcHold();
     if (playing) {
       let near = false; for (const o of [.1, -.35]) { tmp2.copy(player.head); tmp2.y += o; if (query(tmp2, true) < 1 && hit.s.grab) { near = true; if (!player.deskHold) player.deskShape = hit.s; } }
       player.deskHold = !!keys.KeyE && near && !keys.Space;
@@ -442,7 +459,8 @@ function frame(now, xf) {
   msgT -= dt; const ten = fl === 'hooked' ? Math.round(fishing.tension * 30) : -1, text = msgT > 0 ? msg : '', key = text + ten;
   if (key !== lastToast) { lastToast = key; toast.draw((x, w) => { if (text) { const k = Math.max(2, Math.min(7, 980 / (text.length * 6) | 0)), W = text.length * 6 * k + 40; x.fillStyle = '#26231d'; x.fillRect(w / 2 - W / 2, 30, W, 7 * k + 36); blocky(x, text, w / 2, 48, k, '#e6e0d0'); } if (ten >= 0) { x.fillStyle = '#26231d'; x.fillRect(212, 145, 600, 56); x.fillStyle = ten > 20 ? '#b8382a' : ten > 11 ? '#c09a30' : '#5c8c3c'; x.fillRect(220, 153, Math.max(16, 584 * ten / 30), 40); blocky(x, 'LINE', w / 2, 163, 3, '#e6e0d0'); } }); }
   toast.visible = playing && (!!text || ten >= 0); tmp.copy(player.head).addScaledVector(look, 1.3); tmp.y -= .32; toast.position.lerp(tmp, toast.position.distanceTo(tmp) > 2 ? 1 : .15); toast.lookAt(player.head); toast.scale.setScalar(xr() ? 1.35 : 1);
+  if (pcUse) { toast.position.copy(player.head).addScaledVector(look, 1.3); toast.position.y += camera.aspect < 1 ? .66 : .8; for (const m of [...hands, ...arms, rod, bob, line]) m.visible = false; }
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { net, friends, pc, pcScreen, pcTouch, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
