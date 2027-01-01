@@ -1,8 +1,8 @@
 // Talks to the room server. No drawing in here. Nothing happens until you make or join a room.
 import { goodName, goodFur, goodCode, nameText, HATS } from './shared.js';
 
-// Where the room server lives. Empty means playing together is not switched on yet.
-export const SERVER = '';
+// Where the room server lives. Empty means playing together is switched off.
+export const SERVER = 'https://floundering-ape.flounderfounder.workers.dev';
 const TRIES = 5, goodPose = d => Array.isArray(d) && d.length === 23 && d.every(Number.isFinite);
 
 export class Net {

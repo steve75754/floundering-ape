@@ -1,6 +1,6 @@
 # Playing together
 
-The room server is in `server/`, and `wrangler.jsonc` tells Cloudflare how to run it. The game only uses it once its address is filled in as `SERVER` in `src/net.js`. Until then, rooms are switched off.
+The room server is in `server/`, and `wrangler.jsonc` tells Cloudflare how to run it. Cloudflare publishes it again after each push to `main`. The game finds it by the `SERVER` address in `src/net.js`. Make that empty to switch rooms off.
 
 ## Basics
 - Private rooms only, joined with a code. No list of rooms, no strangers, no voice chat, no typed chat.
