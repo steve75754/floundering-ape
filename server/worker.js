@@ -89,7 +89,7 @@ export class Room extends DurableObject {
     const tag = (await hash(m.id)).slice(0, 16); let owner = false;
     if (m.key) { const k = this.env.OWNER_KEY; owner = typeof m.key === 'string' && typeof k === 'string' && k.length >= 12 && await hash('k' + m.key) === await hash('k' + k); if (!owner) await new Promise(r => setTimeout(r, 1000)); }
     if (!owner && await this.desk().banned(tag)) return this.end(ws, 'YOU ARE BANNED');
-    const given = await this.desk().badges(tag);
+    const given = await this.desk().arrive(tag);
     if (ws.deserializeAttachment()?.gone) return;
     if (!owner && this.kicked.includes(tag)) return this.end(ws, 'YOU WERE KICKED FROM THIS ROOM');
     for (const q of this.here()) if (q.tag === tag) this.end(q.ws, 'YOU JOINED FROM SOMEWHERE ELSE');
@@ -148,8 +148,11 @@ export class Desk extends DurableObject {
   async ban(tag, name) { const l = (await this.reports()).filter(r => r.tag === tag); await this.ctx.storage.put('ban:' + tag, { name: name || l[0]?.name || null, when: Date.now() }); return [...new Set(l.map(r => r.room))]; }
   async unban(tag) { await this.ctx.storage.delete('ban:' + tag); }
   // badges the owner gave out
-  async badges(tag) { return (await this.ctx.storage.get('badge:' + tag))?.list || []; }
-  async give(tag, id, on, name) { const k = 'badge:' + tag, old = await this.ctx.storage.get(k), list = (old?.list || []).filter(b => b !== id); if (on && old?.list.includes(id)) return; if (on && id === 'first' && await this.ctx.storage.get('ended')) return; if (on) list.push(id); if (list.length) await this.ctx.storage.put(k, { list, name: name || old?.name || null }); else await this.ctx.storage.delete(k); }
+  // FIRST CAST is kept apart (first:tag is true, or false if the owner took it back), because every early player has one
+  async badges(tag) { const s = await this.ctx.storage.get(['badge:' + tag, 'first:' + tag]), l = (s.get('badge:' + tag)?.list || []).filter(b => b !== 'first'); return s.get('first:' + tag) ? [...l, 'first'] : l; }
+  // everybody who plays before the owner ends it gets FIRST CAST
+  async arrive(tag) { const s = await this.ctx.storage.get(['first:' + tag, 'ended']); if (!s.get('ended') && s.get('first:' + tag) === undefined) await this.ctx.storage.put('first:' + tag, true); return this.badges(tag); }
+  async give(tag, id, on, name) { if (id === 'first') { if (!on || !await this.ctx.storage.get('ended')) await this.ctx.storage.put('first:' + tag, on); return; } const k = 'badge:' + tag, old = await this.ctx.storage.get(k), list = (old?.list || []).filter(b => b !== id); if (on && old?.list.includes(id)) return; if (on) list.push(id); if (list.length) await this.ctx.storage.put(k, { list, name: name || old?.name || null }); else await this.ctx.storage.delete(k); }
   async endFirst() { await this.ctx.storage.put('ended', true); } // there is no way back, on purpose
-  async list() { const b = await this.ctx.storage.list({ prefix: 'ban:', limit: 200 }), g = await this.ctx.storage.list({ prefix: 'badge:', limit: 300 }); return { ended: !!await this.ctx.storage.get('ended'), badges: [...g].flatMap(([k, v]) => v.list.map(badge => ({ tag: k.slice(6), name: v.name, badge }))), reports: (await this.reports()).slice(0, 60), bans: [...b].map(([k, v]) => ({ tag: k.slice(4), name: v.name })).slice(0, 60) }; }
+  async list() { const b = await this.ctx.storage.list({ prefix: 'ban:', limit: 200 }), g = await this.ctx.storage.list({ prefix: 'badge:', limit: 300 }); return { ended: !!await this.ctx.storage.get('ended'), badges: [...g].flatMap(([k, v]) => v.list.filter(b => b !== 'first').map(badge => ({ tag: k.slice(6), name: v.name, badge }))), reports: (await this.reports()).slice(0, 60), bans: [...b].map(([k, v]) => ({ tag: k.slice(4), name: v.name })).slice(0, 60) }; }
 }

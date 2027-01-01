@@ -48,7 +48,7 @@ export const RINGS = [[0, 36], [-14, 26], [-27, 21], [-34, 9], [-33, -8], [-29, 
 // Chest badges. owner: only with the owner key. given: the owner hands them out and the server keeps the list. earned: your own game counts them.
 export const BADGES = [
   { id: 'owner', name: 'LAKE OWNER', kind: 'owner', how: 'ONLY THE OWNER' }, { id: 'guard', name: 'DOCK GUARD', kind: 'given', how: 'FOR MODS' },
-  { id: 'catch', name: 'BIG CATCH', kind: 'given', how: 'FOR CREATORS' }, { id: 'first', name: 'FIRST CAST', kind: 'given', how: 'EARLY TESTERS' },
+  { id: 'catch', name: 'BIG CATCH', kind: 'given', how: 'FOR CREATORS' }, { id: 'first', name: 'FIRST CAST', kind: 'given', how: 'PLAY BEFORE RELEASE' },
   { id: 'hands', name: 'WET HANDS', kind: 'earned', how: 'FISH WITH NO ROD' }, { id: 'yanked', name: 'YANKED', kind: 'earned', how: 'GET PULLED IN' },
   { id: 'phantom', name: 'PHANTOM', kind: 'earned', how: 'CATCH THE PHANTOM' }, { id: 'museum', name: 'FULL MUSEUM', kind: 'earned', how: 'CATCH EVERY FISH' }];
 export const YANKS = 25, GIVEN = BADGES.filter(b => b.kind === 'given').map(b => b.id), badge = id => BADGES.find(b => b.id === id);
