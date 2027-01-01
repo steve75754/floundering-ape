@@ -4,6 +4,7 @@ import assert from 'assert';
 import { Mover, ground, waterAt, query, hit } from './src/physics.js';
 import { Fishing, FISH, RODS, LAIRS, lair, zoneOf, pick } from './src/fishing.js';
 import { buildWorld, BRANCH } from './src/world.js';
+let seed = 5; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // same luck every run
 buildWorld(new Scene());
 const dt = 1 / 72, H = new V(0, 1.5, 0), rest = () => [new V(-.25, 1.1, -.25), new V(.25, 1.1, -.25)];
 const make = (x, y, z) => { const m = new Mover(); m.pos.set(x, y - 1.5, z); m.head.set(x, y, z); return m; };

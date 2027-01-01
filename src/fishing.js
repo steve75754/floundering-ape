@@ -15,6 +15,16 @@ export const FISH = [
   { name: 'The Golden King', c: 0xffb300, len: 1.5, kg: [25, 50], price: 20, str: 1.5, pull: 18, zone: 'pond' },
   // sly: lies hidden on the lake bed, bites fast, rests little and gives a shorter warning
   { name: 'The Phantom Flounder', c: 0xa98d5c, len: 1.3, kg: [12, 18], price: 50, str: 1.9, pull: 21, sly: true, zone: 'flounder' },
+  { name: 'Salt Snapper', c: 0xd0705a, len: .5, kg: [1, 4], price: 11, str: .9, zone: 'cove' },
+  { name: 'Ribbon Mackerel', c: 0x5f8fa8, len: .6, kg: [1, 3], price: 16, str: 1, zone: 'cove' },
+  { name: 'Captain Tooth', c: 0x66727c, len: 1.8, kg: [40, 90], price: 5, str: 1.5, pull: 19, zone: 'cove' },
+  { name: 'Bog Gobbler', c: 0x6f7a3c, len: .55, kg: [2, 6], price: 9, str: 1, zone: 'swamp' },
+  { name: 'Toadstool Guppy', c: 0xb0584a, len: .25, kg: [.1, .5], price: 60, str: .7, zone: 'swamp' },
+  { name: 'Mudzilla', c: 0x5a4c38, len: 1.9, kg: [50, 100], price: 5, str: 1.6, pull: 20, zone: 'swamp' },
+  { name: 'Glass Tetra', c: 0x9fd0d8, len: .3, kg: [.2, .8], price: 70, str: .8, zone: 'cave' },
+  { name: 'Crystal Pike', c: 0x8f86d8, len: 1.2, kg: [8, 18], price: 14, str: 1.3, pull: 15, zone: 'cave' },
+  { name: 'Ghost Koi', c: 0xe6ecf2, len: .7, kg: [2, 6], price: 30, str: 1.1, zone: 'night' },
+  { name: 'Star Sturgeon', c: 0x5d6cb0, len: 1.6, kg: [25, 60], price: 9, str: 1.5, pull: 18, zone: 'night' },
 ];
 export const LAIRS = [[-9, 8], [10, 4], [8, -9], [-3, -14]].map(([x, z]) => new V(x, 0, z));
 export const lair = LAIRS[Math.random() * LAIRS.length | 0].clone();
@@ -23,10 +33,14 @@ export const RODS = [
   { name: 'Twig Rod', cost: 0, power: 1, cast: 11 },
   { name: 'Bamboo Rod', cost: 120, power: 1.35, cast: 15 },
   { name: 'Ironwood Rod', cost: 500, power: 1.8, cast: 19 },
+  { name: 'Coral Rod', cost: 1800, power: 2.1, cast: 22 },
+  { name: 'Starfall Rod', cost: 6000, power: 2.5, cast: 26 },
 ];
-export const zoneOf = p => p.y < 2 && Math.hypot(p.x - lair.x, p.z - lair.z) < 1.7 ? 'flounder' : inPond(p.x, p.z) && p.y > 7 ? 'pond' : p.z < -16 && Math.abs(p.x) < 6 ? 'falls' : ground(p.x, p.z) < -2 ? 'deep' : 'shallow';
+export const zoneOf = p => p.y < 2 && Math.hypot(p.x - lair.x, p.z - lair.z) < 1.7 ? 'flounder' : inPond(p.x, p.z) && p.y > 7 ? 'pond' : p.x < -50 ? 'cove' : p.x > 42 ? 'swamp' : p.z < -46 ? 'cave' : p.z < -16 && Math.abs(p.x) < 6 ? 'falls' : ground(p.x, p.z) < -2 ? 'deep' : 'shallow';
+export const perks = { bait: 0, luck: 0, night: false }; // what you've bought, and whether it's dark
 export function pick(zone, rnd = Math.random) {
-  const l = FISH.filter(f => f.zone === zone), x = rnd();
+  if (perks.night && /shallow|deep|cove/.test(zone) && rnd() < .3) zone = 'night';
+  const l = FISH.filter(f => f.zone === zone), x = rnd() ** (1 / (1 + perks.luck * .3));
   const f = l[l.length === 1 ? 0 : l.length === 2 ? (x < .7 ? 0 : 1) : x < .5 ? 0 : x < .82 ? 1 : 2];
   const k = rnd(), kg = f.kg[0] + (f.kg[1] - f.kg[0]) * k * k;
   return { ...f, kg, value: Math.max(1, Math.round(kg * f.price)) };
@@ -49,8 +63,8 @@ export class Fishing {
     if (this.state === 'flying') {
       this.v.y -= 9.8 * dt; b.addScaledVector(this.v, dt);
       const w = waterAt(b);
-      if (w !== null && b.y <= w) { b.y = w; this.state = 'floating'; this.t = 2.5 + Math.random() * 5; this.say('plop'); }
-      else if (query(b) < .03 || Math.hypot(b.x, b.z) > 60) { this.reset(); this.say('miss'); }
+      if (w !== null && b.y <= w) { b.y = w; this.state = 'floating'; this.t = (2.5 + Math.random() * 5) * .78 ** perks.bait; this.say('plop'); }
+      else if (query(b) < .03 || Math.hypot(b.x, b.z) > 130) { this.reset(); this.say('miss'); }
       return null;
     }
     h.subVectors(tip, b); h.y = 0; const dist = h.length(); h.normalize();

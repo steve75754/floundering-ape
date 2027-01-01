@@ -20,3 +20,15 @@ export const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'triangle', .2, i * .1)), coin: () => { tone(988, 988, .08, 'square', .07); tone(1319, 1319, .25, 'square', .07, .08); },
   ribbit: k => { for (let i = 0; i < 7; i++) tone(210 * k, 320 * k, .028, 'sawtooth', .14, i * .03); for (let i = 0; i < 8; i++) tone(300 * k, 430 * k, .03, 'sawtooth', .17, .27 + i * .032); },
 };
+Object.assign(sfx, {
+  count: () => tone(520, 520, .12, 'square', .07), ring: () => { tone(880, 1320, .15, 'triangle', .2); tone(1320, 1760, .2, 'triangle', .15, .08); }, tag: () => { tone(300, 900, .12, 'square', .1); noise(.1, 1500, .3); },
+  bell: () => [196, 392, 523, 784].forEach((f, i) => tone(f, f * .995, 3.2 - i * .5, 'sine', .22 / (i + 1))), boom: () => { noise(.6, 300, .8); tone(120, 30, .5, 'sine', .5); }, boing: () => { tone(160, 420, .18, 'sine', .3); tone(420, 260, .2, 'sine', .15, .16); },
+  banana: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, f, .16, 'triangle', .18, i * .06)), no: () => tone(200, 140, .2, 'square', .07), chat: () => { for (let i = 0; i < 4; i++) tone(380 + Math.random() * 250, 420 + Math.random() * 200, .07, 'triangle', .09, i * .09); },
+});
+// Soft background sounds: falling water, waves, and crickets or birds.
+let falls, sea, next = 0;
+function loop(freq) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = 0; s.connect(f).connect(g).connect(ac.destination); s.start(); return g; }
+export function ambient(nearFalls, nearSea, night, now) {
+  if (!ac) return; if (!nb) noise(.01, 100, .001); falls ||= loop(1100); sea ||= loop(480); falls.gain.setTargetAtTime(nearFalls * .2, ac.currentTime, .3); sea.gain.setTargetAtTime(nearSea * .22 * (.6 + .4 * Math.sin(now * .0009)), ac.currentTime, .3);
+  if (now > next) { next = now + (night ? 900 : 2600) + Math.random() * 3500; if (night) for (let i = 0; i < 5; i++) tone(4300, 4200, .03, 'sine', .018, i * .06); else { const f = 1900 + Math.random() * 1300; for (let i = 0; i < 3; i++) tone(f, f * (1.1 + Math.random() * .3), .09, 'sine', .022, i * .14); } }
+}

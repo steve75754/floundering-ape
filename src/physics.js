@@ -1,8 +1,10 @@
 // Arm-swing movement and collisions. No rendering in here, so it can be tested on its own.
-import { Vector3 as V } from 'three';
+import { Vector3 as V, Quaternion, Euler } from 'three';
 
 export const SHAPES = [];           // things you can bump into, push off and (if grab) hold
 export const box = (cx, cy, cz, sx, sy, sz, o = {}) => SHAPES.push({ t: 'box', c: new V(cx, cy, cz), h: new V(sx / 2, sy / 2, sz / 2), R: Math.hypot(sx, sy, sz) / 2, grab: true, ...o });
+// a box turned any way: roofs, ramps, decks
+export const slab = (cx, cy, cz, sx, sy, sz, rx, ry, rz, o = {}) => { const r = new Quaternion().setFromEuler(new Euler(rx, ry, rz)); box(cx, cy, cz, sx, sy, sz, { rot: r, inv: r.clone().invert(), ...o }); };
 export const capsule = (a, b, r, o = {}) => SHAPES.push({ t: 'cap', a, b, r, c: a.clone().lerp(b, .5), R: a.distanceTo(b) / 2 + r, grab: true, ...o });
 export const ball = (x, y, z, r, o = {}) => SHAPES.push({ t: 'ball', c: new V(x, y, z), r, R: r, grab: true, ...o });
 
@@ -12,23 +14,44 @@ export function shore(x, z) {       // distance from the lake's centre to its sh
   const a = Math.atan2(z, x), d = a + Math.PI / 2;
   return 17 + 2 * Math.sin(3 * a) + 1.5 * Math.sin(5 * a + 1) + 6 * Math.exp(-((d / .2) ** 2));
 }
-export function ground(x, z) {
+const bump = (x, z, r) => Math.exp(-(x * x + z * z) / (r * r));
+const HILLS = [[40, 36, 14, 6], [-38, 38, 13, 5], [42, -38, 15, 7], [-40, -44, 14, 6]];
+export const seaAt = z => -56 - (z / 40) ** 2 * 14 + Math.sin(z * .17) * 1.6; // the coast, in the west
+function shape(x, z) {
   const r = Math.hypot(x, z), t = r - shore(x, z);
   let y;
   if (t < 0) y = Math.max(-4, t * .35);
-  else y = Math.min(t, 4) * .14 + smooth(2, 9, t) * (.5 + .35 * Math.sin(x * .33) * Math.cos(z * .29)) + smooth(30, 46, r) * 5 * smooth(-16, 0, z);
+  else {
+    y = Math.min(t, 4) * .14 + smooth(2, 9, t) * (.5 + .35 * Math.sin(x * .33) * Math.cos(z * .29));
+    for (const [hx, hz, hr, h] of HILLS) y += h * bump(x - hx, z - hz, hr);
+    y += (1.15 - y) * smooth(30, 22, Math.hypot(x, z - 52));                                   // village: flat
+    y += (.5 - y) * smooth(24, 18, Math.max(Math.abs(x), Math.abs(z + 65)));                    // crystal cave: flat
+    const c = Math.hypot((x - 4) / 8, (z + 66) / 9); if (c < 1) y = .5 - 3.2 * smooth(1, .45, c); // and its pool
+    const w = smooth(25, 17, Math.hypot(x - 63, z - 4));                                        // swamp: islands and pools
+    if (w) y += (.1 + .75 * Math.sin(x * .41 + Math.sin(z * .3) * 1.3) * Math.cos(z * .37 + x * .1) - .1 * Math.sin(x * 1.3) - y) * w;
+    y += (.3 - y) * smooth(8, 5.5, Math.hypot(x - 73.5, z - 12.5));                             // dry ground for the hut
+    y += smooth(80, 92, r) * 7;
+    const s = seaAt(z) - x; if (s > -14) y = Math.min(y, Math.max(-4.5, -s * .2));              // sunset cove
+  }
   const i = Math.hypot(x + 4, z + 5);
   if (i < 9) y = Math.max(y, 1.1 - i * i * .09); // the island
   return y;
 }
-export const ARENA = 43;
+// The shape is worked out once on a half-metre grid, so looking it up is quick.
+const GN = 481, GS = .5, GO = -120, grid = new Float32Array(GN * GN);
+for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) grid[j * GN + i] = shape(GO + i * GS, GO + j * GS);
+export function ground(x, z) {
+  const u = Math.min(GN - 1.001, Math.max(0, (x - GO) / GS)), v = Math.min(GN - 1.001, Math.max(0, (z - GO) / GS)), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * GN + i;
+  return (grid[o] * (1 - f) + grid[o + 1] * f) * (1 - g) + (grid[o + GN] * (1 - f) + grid[o + GN + 1] * f) * g;
+}
+export const ARENA = 90;
 
 // ---------- water ----------
 export const POND = { x0: -5, x1: 5, z0: -38, z1: -29, y: 8.85 };
 export const inPond = (x, z) => (x > POND.x0 && x < POND.x1 && z > POND.z0 && z < POND.z1) || (Math.abs(x) < 2.2 && z >= POND.z1 && z < -23); // pond, and the stream to the falls
 export function waterAt(p) {        // surface height of the water at p, or null
   if (inPond(p.x, p.z) && p.y > 7) return POND.y;
-  if (p.z > -23 && p.y < 2 && ground(p.x, p.z) < 0) return 0;
+  if ((p.z > -23 || p.z < -46 || Math.abs(p.x) > 11) && p.y < 2 && ground(p.x, p.z) < 0) return 0;
   return null;
 }
 
@@ -47,13 +70,14 @@ export function query(p, shapesOnly = false) {
     if (p.distanceTo(s.c) - s.R > best) continue;
     let d, nx, ny, nz;
     if (s.t === 'box') {
-      q.subVectors(p, s.c);
+      q.subVectors(p, s.c); if (s.rot) q.applyQuaternion(s.inv);
       const ax = Math.abs(q.x) - s.h.x, ay = Math.abs(q.y) - s.h.y, az = Math.abs(q.z) - s.h.z;
       const sx = Math.sign(q.x) || 1, sy = Math.sign(q.y) || 1, sz = Math.sign(q.z) || 1;
       if (ax > 0 || ay > 0 || az > 0) {
         const x = Math.max(ax, 0), y = Math.max(ay, 0), z = Math.max(az, 0);
         d = Math.hypot(x, y, z); nx = x / d * sx; ny = y / d * sy; nz = z / d * sz;
       } else { d = Math.max(ax, ay, az); nx = ny = nz = 0; if (d === ay) ny = sy; else if (d === ax) nx = sx; else nz = sz; }
+      if (s.rot && d < best) { q.set(nx, ny, nz).applyQuaternion(s.rot); nx = q.x; ny = q.y; nz = q.z; }
     } else {
       if (s.t === 'cap') { ab.subVectors(s.b, s.a); q.subVectors(p, s.a); q.addScaledVector(ab, -Math.min(1, Math.max(0, q.dot(ab) / ab.lengthSq()))); }
       else q.subVectors(p, s.c);
@@ -82,6 +106,8 @@ function sweep(from, delta, r, out) {
 }
 
 export const HAND = .07, G = 9.8;
+// ziplines: whatever you hold on with slides along the cable. False once it reaches the end.
+function slide(s, p, dt) { const d = s.b.clone().sub(s.a), L = d.length(); d.divideScalar(L); const at = p.clone().sub(s.a).dot(d); if (at > L - 1.2) return false; p.addScaledVector(d, Math.min(s.zip * dt, L - at)); return true; }
 const MAXARM = 1.3, UP = new V(0, 1, 0);
 
 export class Mover {
@@ -97,6 +123,13 @@ export class Mover {
     return out;
   }
   get holding() { return this.hands.some(h => h.held) || this.deskHold; }
+  // fired from a cannon: a smooth arc that ends standing at `to`
+  launch(to, T = 3) { this.flight = { t: 0, T, from: this.head.clone(), v: to.clone().sub(this.head).divideScalar(T).add(new V(0, G * T / 2, 0)) }; this.hands.forEach(h => { h.held = h.touch = false; h.last = null; }); }
+  fly(dt, headL) {
+    const f = this.flight; f.t = Math.min(f.T, f.t + dt); this.head.copy(f.from).addScaledVector(f.v, f.t); this.head.y -= G * f.t * f.t / 2;
+    const off = this.world(headL, new V()).sub(this.pos); this.pos.copy(this.head).sub(off); this.vel.set(0, 0, 0); this.hist = []; this.grounded = this.swimming = false;
+    if (f.t >= f.T) this.flight = null;
+  }
   turn(a) {                          // turn on the spot, around your head
     const h = this.world(this.headLocal, new V()); this.yaw += a;
     this.pos.add(h.sub(this.world(this.headLocal, new V())));
@@ -104,7 +137,8 @@ export class Mover {
   }
   // headL: head position in the play space. handsL: two positions or null. grips: two booleans.
   update(dt, headL, handsL, grips) {
-    this.headLocal = headL;
+    this.headLocal = headL; this.bounced = false;
+    if (this.flight) return this.fly(dt, headL);
     const start = this.pos.clone(), head = new V(), cur = new V(), res = new V(), delta = new V(), moves = [], held = [];
     this.vel.y -= G * dt;
     if (this.pull) this.vel.addScaledVector(this.pull, dt);
@@ -119,8 +153,9 @@ export class Mover {
       if (!h.last) h.last = cur.clone();
       if (!grips[i]) h.held = false;
       else if (!h.held) {            // squeeze near a tree, rock or plank to hold on to it
-        for (const p of [h.last, cur]) if (query(p, true) < HAND + .1 && hit.s.grab) { h.held = true; h.last.copy(p).addScaledVector(hit.n, HAND - hit.d); h.tap = 1; break; }
+        for (const p of [h.last, cur]) if (query(p, true) < HAND + .1 && hit.s.grab) { h.held = true; h.s = hit.s; h.last.copy(p).addScaledVector(hit.n, HAND - hit.d); h.tap = 1; break; }
       }
+      if (h.held && h.s?.zip && !slide(h.s, h.last, dt)) { h.held = h.touch = false; return; }
       if (h.held) { held.push(h.last.clone().sub(cur)); h.touch = true; return; }
       delta.subVectors(cur, h.last); delta.y -= 2 * G * dt * dt;
       const was = h.touch; h.touch = false;
@@ -135,7 +170,7 @@ export class Mover {
       for (const m of use) this.pos.addScaledVector(m, 1 / use.length);
       this.vel.set(0, 0, 0);
     }
-    if (this.deskHold) { this.pos.copy(start); this.vel.set(0, 0, 0); }
+    if (this.deskHold) { this.pos.copy(start); this.vel.set(0, 0, 0); if (this.deskShape?.zip) { cur.copy(this.head); if (slide(this.deskShape, cur, dt)) this.pos.add(cur.sub(this.head)); } }
 
     // keep head and body out of solids
     this.grounded = this.contact = false;
@@ -145,7 +180,7 @@ export class Mover {
         this.world(headL, head); head.y += off;
         const d = query(head) - r;
         if (d < .01) { this.contact = true; if (hit.n.y > .6) this.grounded = true; }
-        if (d < 0) { any = true; this.pos.addScaledVector(hit.n, -d); const v = this.vel.dot(hit.n); if (v < 0) this.vel.addScaledVector(hit.n, -v); }
+        if (d < 0) { any = true; this.pos.addScaledVector(hit.n, -d); const v = this.vel.dot(hit.n); if (hit.s?.bounce && hit.n.y > .5 && v < -1.5) { this.vel.y = hit.s.bounce; this.bounced = true; } else if (v < 0) this.vel.addScaledVector(hit.n, -v); }
       }
       if (!any) break;
     }

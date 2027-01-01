@@ -44,6 +44,7 @@ export const T = {
 // ---------- sunset sky, baked once. The water reflects this same picture. ----------
 export const SUN = new V(-.84, .36, .1).normalize();
 export const HAZE = new THREE.Color(0xd3a093);
+export const NIGHT = texture(512, 256, (u, v) => { const y = (v - .5) * Math.PI, a = (u - .5) * Math.PI * 2, d = new V(Math.cos(y) * Math.cos(a), Math.sin(y), Math.cos(y) * Math.sin(a)), s = Math.max(0, d.dot(SUN)), h = clamp(d.y), k = fbm(u * 10 + 3, v * 40, 10, 4), c = step(.52, .78, k) * step(.02, .2, d.y) * .5, moon = step(.9975, .9988, s), g = s ** 30 * .28 + s ** 5 * .08, st = d.y > .03 && noise(u * 512 * .73, v * 256 * .9) > .985 ? .35 : 0; return [mix(mix(.17, .05, h ** .5) + c * .12 + g + st, .95, moon), mix(mix(.19, .07, h ** .5) + c * .13 + g + st, .95, moon), mix(mix(.33, .17, h ** .5) + c * .16 + g * 1.2 + st, .86, moon)]; }, true, false); NIGHT.wrapT = THREE.ClampToEdgeWrapping;
 export const SKY = (() => { const c = h => new THREE.Color(h).convertLinearToSRGB(), stops = [[0, c(0xf0ae7c)], [.07, c(0xeb9a80)], [.2, c(0xcf8296)], [.42, c(0x94739f)], [1, c(0x4f5484)]], o = new THREE.Color(), d = new V(), cl = new THREE.Color(), warm = c(0xffcf9a), dusk = c(0xa9748f);
   return texture(1024, 512, (u, v) => { const y = (v - .5) * Math.PI, a = (u - .5) * Math.PI * 2; d.set(Math.cos(y) * Math.cos(a), Math.sin(y), Math.cos(y) * Math.sin(a));
     const s = Math.max(0, d.dot(SUN)), h = clamp(d.y); let i = 0; while (i < 3 && h > stops[i + 1][0]) i++; o.copy(stops[i][1]).lerp(stops[i + 1][1], clamp((h - stops[i][0]) / (stops[i + 1][0] - stops[i][0])));
@@ -70,7 +71,7 @@ function make(key, o) {
 export const MAT = {
   bark: make('bark', { tex: T.bark }), wood: make('wood', { tex: T.wood }), rock: make('rock', { tex: T.rock, tri: .37 }), hill: make('hill', { tex: T.rock, tri: .05 }), pebble: make('pebble', { tex: T.rock, tri: 2 }),
   leaf: make('leaf', { tex: T.leaf, alphaTest: .45, side: THREE.DoubleSide, sway: true }), grass: make('grass', { sway: true, side: THREE.DoubleSide }),
-  fur: make('fur', { tex: T.fur, tri: 3.2, shells: true }), skin: make('skin', { tex: T.skin, tri: 3 }), wet: make('wet', { tex: T.skin, tri: 4, wet: true }),
+  fur: make('fur', { tex: T.fur, tri: 3.2, shells: true }), skin: make('skin', { tex: T.skin, tri: 3 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }), wet: make('wet', { tex: T.skin, tri: 4, wet: true }),
 };
 
 // ---------- shapes ----------
@@ -93,6 +94,11 @@ export function paint(kind, g, c, m, { fade = .2, blotch = .3, k = 0, freq = 2.3
 export function merge(list) {             // one mesh for each material
   const by = {}, G = new THREE.Group(); for (const g of list.flat()) (by[g.kind] ||= []).push(g);
   for (const k in by) { const m = new THREE.Mesh(mergeGeometries(by[k]), MAT[k]); m.name = k; G.add(m); } return G;
+}
+// The same, cut into squares of the map so that only what is in view gets drawn.
+export function mergeChunks(list, size, far) {
+  const by = {}, G = new THREE.Group(); for (const g of list.flat()) { g.computeBoundingBox(); const b = g.boundingBox, k = [g.kind, Math.floor((b.min.x + b.max.x) / 2 / size), Math.floor((b.min.z + b.max.z) / 2 / size)].join(); (by[k] ||= []).push(g); }
+  for (const k in by) { const m = new THREE.Mesh(mergeGeometries(by[k]), MAT[k.split(',')[0]]); m.geometry.computeBoundingSphere(); m.far = far; m.name = k; m.matrixAutoUpdate = false; G.add(m); } return G;
 }
 // A smooth bent tube through points, with a radius at each.
 export function tube(pts, rad, seg = 9, steps = 4, rough = 0, vScale = .5) {
