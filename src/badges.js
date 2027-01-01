@@ -1,6 +1,6 @@
 // The badges, drawn by hand on 14 by 14 squares. The dark edge around them is added when they are painted.
 import * as THREE from 'three';
-const INK = { k: '#1d1813', G: '#a87c2a', Y: '#e8bc4a', y: '#fbe49a', t: '#24505a', T: '#1b3e47', W: '#97744c', w: '#ad8a5e', D: '#64492f', n: '#3a342c', R: '#b03a2c', r: '#dc7a62', C: '#e6dcc2', c: '#bfb394', F: '#c07a34', O: '#6f8f4e', L: '#93ad68', B: '#d6cb9c', S: '#e8bc4a', b: '#4a86a0', l: '#9fcdd6', H: '#8a5536', P: '#d8b190', h: '#6a3f28', V: '#7a6a9c', p: '#c9c6dc', q: '#a49fc4', E: '#2a2140', M: '#9a958a', m: '#b9b4a6', d: '#3b352e' };
+const INK = { k: '#1d1813', G: '#a87c2a', Y: '#e8bc4a', y: '#fbe49a', t: '#24505a', T: '#1b3e47', W: '#97744c', w: '#ad8a5e', D: '#64492f', n: '#3a342c', R: '#b03a2c', r: '#dc7a62', C: '#e6dcc2', c: '#bfb394', F: '#c07a34', O: '#6f8f4e', L: '#93ad68', B: '#d6cb9c', S: '#e8bc4a', b: '#4a86a0', l: '#9fcdd6', H: '#8a5536', P: '#d8b190', h: '#6a3f28', V: '#7a6a9c', p: '#c9c6dc', q: '#a49fc4', E: '#2a2140', M: '#9a958a', m: '#b9b4a6', g: '#4fd04f', d: '#3b352e' };
 const ART = {
   owner: [
     'GGGGGGGGGGGGGG',
@@ -113,6 +113,38 @@ const ART = {
     '..VqVqVqVqV...',
     '...q.q.q.q....',
     '..............',
+  ],
+  bro: [
+    '.....RRRR.....',
+    '...RRRRRRRR...',
+    '..RRRRRRRRRR..',
+    '.RRRRRRRRRRRRR',
+    '..ggggggggg...',
+    '.gGGggggggGg.g',
+    'gwkgggggggggGg',
+    'gkkggggGggggGg',
+    'ggggggGGGgggGg',
+    'ggCCCggGggggGg',
+    '.gCkCggggggg.g',
+    '..gggggggggg..',
+    '...OOggggO....',
+    '....OOOOO.....',
+  ],
+  secret: [
+    '.....YYYY.....',
+    '....YGGGGY....',
+    '...YG....GY...',
+    '...YG....GY...',
+    '...YG....GY...',
+    '....YGGGGY....',
+    '.....YYYY.....',
+    '......YG......',
+    '......YG......',
+    '......YGYY....',
+    '......YGGG....',
+    '......YG......',
+    '......YGYYY...',
+    '......YGGGG...',
   ],
   museum: [
     '......mm......',

@@ -6,13 +6,14 @@ A VR fishing game for the Quest browser. You are a monkey, and you move by swing
 
 ## Places
 - **The lake**: dock, two frogs, waterfall and a secret pond
+- **Far lands**: a frozen lake, a volcano, old ruins, an island and a graveyard. Cannons by the village fly you there. There are seven secrets
 - **Village**: tackle shop, hat shop with a mirror, fish museum, games house, kitchen and bell tower
 - **Cove**: pier, shipwreck and lighthouse
 - **Swamp**: bouncy mushrooms and a charm shop
 - **Cave**: a crystal you can climb, out through the roof
 
 ## Game modes (start them in the games house)
-Fishing derby, ring race, and two kinds of tag. Press B to stop a game.
+Fishing derby, ring race, two kinds of tag, lava rising, banana rush, fish slap and the big lap around the whole map. Press B to stop a game.
 
 ## The computer
 A wooden computer in the games house. Press it with your hands to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. ROOM makes or joins a private room, and PLAYERS has mute, block and report. BADGES picks the badge on your chest.

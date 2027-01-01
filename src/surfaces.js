@@ -64,7 +64,7 @@ export function merge(list) {             // one mesh for each material
 // The same, cut into squares of the map so that only what is in view gets drawn.
 export function mergeChunks(list, size, far) {
   const by = {}, G = new THREE.Group(); for (const g of list.flat()) { g.computeBoundingBox(); const b = g.boundingBox, k = [g.kind, Math.floor((b.min.x + b.max.x) / 2 / size), Math.floor((b.min.z + b.max.z) / 2 / size)].join(); (by[k] ||= []).push(g); }
-  for (const k in by) { const m = new THREE.Mesh(mergeGeometries(by[k]), MAT[k.split(',')[0]]); m.geometry.computeBoundingSphere(); m.far = far; m.name = k; m.matrixAutoUpdate = false; G.add(m); } return G;
+  for (const k in by) { const m = new THREE.Mesh(mergeGeometries(by[k]), MAT[k.split(',')[0]]); m.geometry.computeBoundingSphere(); m.far = /plain|cloth|fur|reed|lamp/.test(k) ? Math.min(far, 62) : far; /* small things vanish in the haze first */ m.name = k; m.matrixAutoUpdate = false; G.add(m); } return G;
 }
 // A smooth bent tube through points, with a radius at each.
 export function tube(pts, rad, seg = 6, steps = 2) {

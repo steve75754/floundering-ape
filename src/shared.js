@@ -16,7 +16,7 @@ export const goodFur = f => Array.isArray(f) && f.length === 3 && f.every(near01
 export const KEYS = '0123456789BHJMPX', CODE = 6, FULL = 6; // six players in a room
 export const goodCode = c => typeof c === 'string' && c.length === CODE && [...c].every(k => KEYS.includes(k));
 export const WHYS = ['HATE', 'CREEPY', 'BULLYING', 'CHEATING'];
-export const HATS = ['none', 'straw', 'party', 'mushroom', 'pirate', 'wizard', 'fish', 'crown'];
+export const HATS = ['none', 'straw', 'party', 'mushroom', 'pirate', 'wizard', 'fish', 'crown', 'bucket'];
 
 // pull > 0 means it drags you in unless you hold on to something
 export const FISH = [
@@ -41,8 +41,22 @@ export const FISH = [
   { name: 'Crystal Pike', c: 0x8f86d8, len: 1.2, kg: [8, 18], price: 14, str: 1.3, pull: 15, zone: 'cave' },
   { name: 'Ghost Koi', c: 0xe6ecf2, len: .7, kg: [2, 6], price: 30, str: 1.1, zone: 'night' },
   { name: 'Star Sturgeon', c: 0x5d6cb0, len: 1.6, kg: [25, 60], price: 9, str: 1.5, pull: 18, zone: 'night' },
+  { name: 'Ice Nibbler', c: 0xb4d4e0, len: .28, kg: [.2, .9], price: 55, str: .7, zone: 'frost' },
+  { name: 'Snowbelly Trout', c: 0x8c9fb4, len: .6, kg: [2, 6], price: 17, str: 1.1, zone: 'frost' },
+  { name: 'Frostjaw', c: 0x5f8fb0, len: 1.7, kg: [40, 80], price: 7, str: 1.6, pull: 19, zone: 'frost' },
+  { name: 'Cinder Carp', c: 0xc8562c, len: .5, kg: [2, 5], price: 20, str: 1.1, zone: 'ember' },
+  { name: 'Lava Eel', c: 0xe08030, len: 1.4, kg: [12, 30], price: 15, str: 1.6, pull: 17, zone: 'ember' },
+  { name: 'Vine Darter', c: 0x6f9a3c, len: .4, kg: [.5, 2], price: 24, str: .9, zone: 'ruins' },
+  { name: 'Idol Fish', c: 0xc9b25a, len: .7, kg: [3, 8], price: 16, str: 1.1, zone: 'ruins' },
+  { name: 'Temple Guardian', c: 0x5d7a68, len: 1.8, kg: [50, 95], price: 7, str: 1.6, pull: 20, zone: 'ruins' },
+  { name: 'Coconut Puffer', c: 0x9a7048, len: .4, kg: [1, 4], price: 18, str: .9, zone: 'island' },
+  { name: 'Castaway Marlin', c: 0x3f6aa8, len: 1.9, kg: [50, 110], price: 7, str: 1.6, pull: 20, zone: 'island' },
+  // small, loud and far too strong. hidden: nobody tells you about it. drags: how many times it must pull you before it is tired
+  { name: 'Little Brother', c: 0x38e048, len: .34, kg: [.3, .8], price: 700, str: 1.7, pull: 17, drags: 2, hidden: true, zone: 'puddle' },
 ];
 
+// the Big Lap: all the way around the far lands
+export const LAP = [[0, 62], [-3, 79], [14, 86], [21, 72], [30, 62], [50, 64], [60, 57], [57, 42], [44, 22], [41, -4], [38, -30], [36, -50], [50, -72], [62, -74], [46, -76], [27, -78], [14, -95], [-9, -99], [-26, -90], [-36, -72], [-38, -48], [-44, -26], [-44, 2], [-40, 26], [-28, 50], [-10, 65], [0, 46]];
 export const RINGS = [[0, 36], [-14, 26], [-27, 21], [-34, 9], [-33, -8], [-29, -24], [-20, -38], [-11, -45.5], [4, -45.5], [17, -43], [22, -28], [28, -12], [33, 3], [28, 20], [13, 28], [0, 32], [0, 46]];
 
 // Chest badges. owner: only with the owner key. given: the owner hands them out and the server keeps the list. earned: your own game counts them.
@@ -50,9 +64,11 @@ export const BADGES = [
   { id: 'owner', name: 'LAKE OWNER', kind: 'owner', how: 'ONLY THE OWNER' }, { id: 'guard', name: 'DOCK GUARD', kind: 'given', how: 'FOR MODS' },
   { id: 'catch', name: 'BIG CATCH', kind: 'given', how: 'FOR CREATORS' }, { id: 'first', name: 'FIRST CAST', kind: 'given', how: 'PLAY BEFORE RELEASE' },
   { id: 'hands', name: 'WET HANDS', kind: 'earned', how: 'FISH WITH NO ROD' }, { id: 'yanked', name: 'YANKED', kind: 'earned', how: 'GET PULLED IN' },
-  { id: 'phantom', name: 'PHANTOM', kind: 'earned', how: 'CATCH THE PHANTOM' }, { id: 'museum', name: 'FULL MUSEUM', kind: 'earned', how: 'CATCH EVERY FISH' }];
+  { id: 'phantom', name: 'PHANTOM', kind: 'earned', how: 'CATCH THE PHANTOM' }, { id: 'museum', name: 'FULL MUSEUM', kind: 'earned', how: 'CATCH EVERY FISH' },
+  { id: 'bro', name: 'BIG BROTHER', kind: 'earned', how: '???' }, { id: 'secret', name: 'SECRET KEEPER', kind: 'earned', how: 'FIND EVERY SECRET' }];
+export const SECRETS = 7;
 export const YANKS = 25, GIVEN = BADGES.filter(b => b.kind === 'given').map(b => b.id), badge = id => BADGES.find(b => b.id === id);
 // may somebody wear this badge? The server asks the same question, with what it knows itself
 export const mayWear = (id, owner, given) => { const b = badge(id); return !!b && (b.kind === 'earned' || owner || (b.kind === 'given' && given.includes(id))); };
 // what has this save file earned?
-export const earned = s => ({ hands: !!s.wet, yanked: (s.yanks || 0) >= YANKS, phantom: FISH.some(f => f.sly && s.seen?.[f.name]), museum: FISH.every(f => s.seen?.[f.name]) });
+export const earned = s => ({ hands: !!s.wet, yanked: (s.yanks || 0) >= YANKS, phantom: FISH.some(f => f.sly && s.seen?.[f.name]), museum: FISH.every(f => s.seen?.[f.name]), bro: FISH.some(f => f.drags && s.seen?.[f.name]), secret: (s.secrets?.length || 0) >= SECRETS });

@@ -36,6 +36,13 @@ export const T2 = {
     const N = 64, P = new Float32Array(N * N * 3), A = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) P.set([.22, .28, .12], i * 3); for (let m = 0; m < 17; m++) { const x0 = 6 + rnd() * 52, h = 28 + rnd() * 34, b = (rnd() - .5) * 20, k = .6 + rnd() * .6; for (let y = 0; y < h; y++) { const f = y / h, x = x0 + b * f * f, w = 1.7 * (1 - f) + .6; for (let i = Math.round(x - w); i <= x + w; i++) if (i >= 0 && i < N) { const o = y * N + i; P.set([.36 * k * (.55 + f * .5), .43 * k * (.55 + f * .5), .19 * k], o * 3); A[o] = 255; } } }
     return { leaf: finish(p, n, a), reed: finish(P, N, A) }; })(),
 };
+// A monkey's face in big square dots. One half is drawn here, from the nose outward; the other half is its mirror.
+const FACE = (() => {
+  const rows = ['', '', '....ooooooo', '..oossssssooo', '.oosssssssssoo', 'oowwwwwwwwwssoo', 'ooowsssssssssoo', 'oosskkkkkkkssoo', 'ooskbbbbbbwkssoo', 'oosktbkkbbwksso', 'ooskbbkkbbkssso', 'oosskbbbbksswso', 'osssskkkksswsso', 'osssswwwwwwssso', 'nosssssssswsso', 'nnospssssssoo', 'onnpppppppsso', 'kknpppppppsso', 'kkppfpppppsso', 'nppppppfppsso', 'pppwppppppsso', 'ppppppfppppso', 'ppfwpppppppss', 'ppppppppppllso', 'ppppppppllppso', 'llllllllpppsso', 'rrrrrrppppsso', 'ppppppppfsso', 'sppppppssoo', '.sssssssoo', '...oooo'];
+  const C = { o: [96, 66, 54], s: [176, 128, 104], w: [132, 92, 76], k: [34, 22, 20], b: [150, 88, 34], t: [250, 244, 226], n: [112, 74, 62], p: [214, 176, 148], f: [184, 140, 114], l: [110, 56, 50], r: [196, 126, 112] }, n = 32, d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const h = x < 16 ? 15 - x : x - 16, c = rows[31 - y]?.[h], o = (y * n + x) * 4, k = .9 + rnd() * .2, q = C[c] || C.o; for (let j = 0; j < 3; j++) d[o + j] = Math.min(255, q[j] * k); d[o + 3] = C[c] ? 255 : 0; }
+  const t = new THREE.DataTexture(d, n, n); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+})();
 export const SKY2 = (() => { const w = 256, h = 128, d = new Uint8Array(w * h * 4); for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const e = clamp((y / h - .5) * 2), c = step(.42, .7, fbm(x / w * 10 + 3, y / h * 26, 10, 4)) * step(0, .12, e) * .8, k = Math.pow(e, .55); d[i] = mix(mix(.74, .47, k), .8, c) * 255; d[i + 1] = mix(mix(.78, .58, k), .82, c) * 255; d[i + 2] = mix(mix(.77, .68, k), .83, c) * 255; d[i + 3] = 255; } const t = new THREE.DataTexture(d, w, h); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })();
 
 // ---------- materials: no lights, no shine, just the texture times the painted color ----------
@@ -49,6 +56,7 @@ function make(key, tex, tri, { always, ...o } = {}) { // `always`: as bright at 
 export const MAT2 = {
   r_bark: make('bark', T2.bark), r_wood: make('wood', T2.wood), r_rock: make('rock', T2.rock, .22), r_hill: make('hill', T2.rock, .03), r_fur: make('fur', T2.fur, 1.6), r_plain: make('plain', T2.plain, 1.6),
   r_cloth: make('cloth', T2.plain, 1.6, { side: THREE.DoubleSide }), r_lamp: make('lamp', T2.plain, 1.6, { always: true }),
+  r_face: make('face', FACE, 0, { alphaTest: .5 }),
   r_leaf: make('leaf', T2.leaf, 0, { alphaTest: .35, side: THREE.DoubleSide }), r_reed: make('reed', T2.reed, 0, { alphaTest: .35, side: THREE.DoubleSide }),
 };
 const L = new V(-.35, .85, .4).normalize();

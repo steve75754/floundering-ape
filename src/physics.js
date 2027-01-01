@@ -17,6 +17,10 @@ export function shore(x, z) {       // distance from the lake's centre to its sh
 const bump = (x, z, r) => Math.exp(-(x * x + z * z) / (r * r));
 const HILLS = [[40, 36, 14, 6], [-38, 38, 13, 5], [42, -38, 15, 7], [-40, -44, 14, 6]];
 export const seaAt = z => -56 - (z / 40) ** 2 * 14 + Math.sin(z * .17) * 1.6; // the coast, in the west
+// the far lands, beyond the first map. r: how far their own ground reaches
+export const LAND = { frost: [6, -112, 27], ember: [-6, 106, 20], ruins: [82, 66, 27], island: [-104, 34, 15], graves: [78, -78, 19], puddle: [-62, 84, 8] };
+export const CRATER = { x: -6, z: 106, r: 4.6, y: 6.5 }; // the hot spring inside the volcano
+const from = (k, x, z) => Math.hypot(x - LAND[k][0], z - LAND[k][1]);
 function shape(x, z) {
   const r = Math.hypot(x, z), t = r - shore(x, z);
   let y;
@@ -31,27 +35,34 @@ function shape(x, z) {
     const w = smooth(25, 17, Math.hypot(x - 63, z - 4));                                        // swamp: islands and pools
     if (w) y += (.1 + .75 * Math.sin(x * .41 + Math.sin(z * .3) * 1.3) * Math.cos(z * .37 + x * .1) - .1 * Math.sin(x * 1.3) - y) * w;
     y += (.3 - y) * smooth(8, 5.5, Math.hypot(x - 73.5, z - 12.5));                             // dry ground for the hut
-    y += smooth(80, 92, r) * 7;
+    { const d = from('frost', x, z), w = smooth(27, 20, d); if (w) { y += (.9 + .25 * Math.sin(x * .35) * Math.cos(z * .3) - y) * w; y += w * (11 * bump(x - 20, z + 120, 7) + 3 * bump(x + 9, z + 125, 6)); const c = Math.hypot((x - 1) / 9.5, (z + 107) / 8); if (c < 1) y = Math.min(y, .9 - 4 * smooth(1, .45, c)); } }
+    { const d = from('ember', x, z), w = smooth(20, 17, d); if (w) { const cone = .9 + 7 * smooth(18, 4.9, d); y += ((d < 5.6 ? Math.min(cone, 4.1 + 3.6 * smooth(3, 5.3, d)) : cone) - y) * w; } }
+    { const d = from('ruins', x, z), w = smooth(27, 21, d); if (w) { y += (.9 - y) * w; const c = Math.hypot((x - 68) / 7.5, (z - 77) / 6); if (c < 1) y = .9 - 3.6 * smooth(1, .45, c); } }
+    { const d = from('graves', x, z), w = smooth(19, 14, d); if (w) y += (1 + .15 * Math.sin(x) * Math.cos(z * .8) - y) * w; }
+    { const d = from('puddle', x, z), w = smooth(11, 7, d); if (w) { y += (.9 - y) * w; if (d < 3.4) y = .9 - 2.4 * smooth(3.4, 1.6, d); } }
+    y += smooth(121, 132, r) * 7;
     const s = seaAt(z) - x; if (s > -14) y = Math.min(y, Math.max(-4.5, -s * .2));              // the cove
   }
   const i = Math.hypot(x + 4, z + 5);
   if (i < 9) y = Math.max(y, 1.1 - i * i * .09); // the island
+  { const d = from('island', x, z); if (d < 18) y = Math.max(y, 2.1 - d * d * .0155 + .15 * Math.sin(x * .9) * Math.cos(z * .8)); }
   return y;
 }
 // The shape is worked out once on a half-metre grid, so looking it up is quick.
-const GN = 481, GS = .5, GO = -120, grid = new Float32Array(GN * GN);
+const GN = 561, GS = .5, GO = -140, grid = new Float32Array(GN * GN);
 for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) grid[j * GN + i] = shape(GO + i * GS, GO + j * GS);
 export function ground(x, z) {
   const u = Math.min(GN - 1.001, Math.max(0, (x - GO) / GS)), v = Math.min(GN - 1.001, Math.max(0, (z - GO) / GS)), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * GN + i;
   return (grid[o] * (1 - f) + grid[o + 1] * f) * (1 - g) + (grid[o + GN] * (1 - f) + grid[o + GN + 1] * f) * g;
 }
-export const ARENA = 90;
+export const ARENA = 130;
 
 // ---------- water ----------
 export const POND = { x0: -5, x1: 5, z0: -38, z1: -29, y: 8.85 };
 export const inPond = (x, z) => (x > POND.x0 && x < POND.x1 && z > POND.z0 && z < POND.z1) || (Math.abs(x) < 2.2 && z >= POND.z1 && z < -23); // pond, and the stream to the falls
 export function waterAt(p) {        // surface height of the water at p, or null
   if (inPond(p.x, p.z) && p.y > 7) return POND.y;
+  if (p.y > 3 && Math.hypot(p.x - CRATER.x, p.z - CRATER.z) < CRATER.r + .8 && ground(p.x, p.z) < CRATER.y) return CRATER.y;
   if ((p.z > -23 || p.z < -46 || Math.abs(p.x) > 11) && p.y < 2 && ground(p.x, p.z) < 0) return 0;
   return null;
 }

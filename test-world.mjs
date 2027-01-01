@@ -3,7 +3,9 @@ import { Vector3 as V, Scene } from 'three';
 import { Mover, SHAPES, ground, waterAt, query, hit } from './src/physics.js';
 import { buildWorld } from './src/world.js';
 import { RULES, ruleLines } from './src/rules.js';
-import { Modes, RINGS, Bot, GREEN, GREEN_R } from './src/modes.js';
+import { LAND, CRATER } from './src/physics.js';
+import { SECRETS } from './src/shared.js';
+import { Modes, RINGS, LAP, LAPS, Bot, GREEN, GREEN_R } from './src/modes.js';
 import { FISH, zoneOf, pick, perks } from './src/fishing.js';
 let seed = 5; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // same luck every run
 const w = buildWorld(new Scene()), P = w.places, dt = 1 / 72, H = new V(0, 1.2, 0);
@@ -36,7 +38,7 @@ const climb = (name, x, z, holds, goal, out) => { const m = make(x, holds[0].y -
 // the rules board
 { const l = ruleLines(), r = w.rules, n = new V(Math.sin(r.turn), 0, Math.cos(r.turn)), p = new V(r.x, r.y, r.z); ok('every rule fits on the board', RULES.length === 7 && l.every(t => t.length === 33) && 28 + l.length * 11 <= 172, l.length); ok('nothing stands in front of the rules', [.5, 1, 2, 3].every(d => query(p.clone().addScaledVector(n, d)) > .25)); ok('you can walk from the start to the rules', walk(make(0, 1.5, 22.5), [[r.x + n.x * 1.6, r.z + n.z * 1.6]])); }
 // fish everywhere
-for (const z of ['cove', 'swamp', 'cave', 'night', 'shallow', 'deep', 'falls', 'pond']) ok(`fish live in: ${z}`, pick(z)?.zone === z);
+for (const z of ['cove', 'swamp', 'cave', 'night', 'shallow', 'deep', 'falls', 'pond', 'frost', 'ember', 'ruins', 'island', 'puddle']) ok(`fish live in: ${z}`, pick(z)?.zone === z);
 ok('zones are in the right places', zoneOf(new V(-70, 0, 2)) === 'cove' && zoneOf(new V(63, 0, 4)) === 'swamp' && zoneOf(new V(4, 0, -66)) === 'cave' && zoneOf(new V(0, 0, 5)) !== 'cove'); ok('water in cove and cave', waterAt(new V(-70, 0, 2)) === 0 && waterAt(new V(4, 0, -66)) === 0 && waterAt(new V(-12, .6, -60)) === null);
 ok('museum has room for every fish', P.museum.length >= FISH.length, P.museum.length);
 perks.night = true; { let n = 0; for (let i = 0; i < 400; i++) n += pick('deep').zone === 'night'; ok('night fish bite at night', n > 60 && n < 200, n); } perks.night = false;

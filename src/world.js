@@ -1,8 +1,9 @@
 // The map: everything you can see, and the matching solid shapes.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, capsule, ball, ground, shore, inPond, POND, ARENA, seaAt } from './physics.js';
+import { box, capsule, ball, ground, shore, inPond, POND, ARENA, CRATER, LAND, seaAt } from './physics.js';
 import { buildRegions, PLACES, PATHS } from './regions.js';
+import { buildLands } from './lands.js';
 import { S, NIGHT, mergeChunks, HAZE, MAT, time, at, paint, merge, tube, texture, rnd, noise, noise3, fbm, mix, step, clamp, look } from './surfaces.js';
 import { T2, MAT2, SKY2, LUM, light } from './retro.js';
 look.light = light; Object.assign(MAT, MAT2);
@@ -51,19 +52,25 @@ export const HATS = {
   wizard: () => [paint('skin', new THREE.CylinderGeometry(.38, .4, .025, 22), 0x4a4f86, at(0, .17, 0)), paint('skin', tube([new V(0, .15, 0), new V(0, .4, 0), new V(.05, .6, -.03), new V(.16, .7, -.07)], [.22, .15, .07, .015], 14, 4), 0x4a4f86, null, { each: (c, x, y, z) => { if (noise3(x * 16, y * 16, z * 16) > .6) c.set(0xe0c870); } })],
   fish: () => makeFish({ len: .75, c: 0x6f98a8, raw: true }).map(g => g.applyMatrix4(at(0, .33, 0, 1, 1, 1, 0, .5))),
   crown: () => [paint('wet', new THREE.CylinderGeometry(.2, .18, .1, 20, 1), 0xd8ab3e, at(0, .24, 0), { fade: 0 }), ...[0, 1, 2, 3, 4, 5].map(i => paint('wet', new THREE.ConeGeometry(.045, .14, 6), 0xd8ab3e, at(Math.cos(i * 1.047) * .17, .34, Math.sin(i * 1.047) * .17), { fade: 0 })), paint('wet', S(1), 0xb0384a, at(0, .25, .2, .03), { fade: 0 })],
+  bucket: () => [paint('wet', new THREE.CylinderGeometry(.25, .19, .26, 14, 1, true).rotateX(Math.PI), 0x6f8fa0, at(0, .27, 0), { each: (c, x, y) => { if (y > .3 && y < .34) c.set(0xe0b040); } }), paint('wet', new THREE.CylinderGeometry(.19, .19, .02, 14), 0x6f8fa0, at(0, .4, 0)), paint('wet', new THREE.TorusGeometry(.24, .012, 4, 12, Math.PI), 0x3a342c, at(0, .18, 0, 1, 1, 1, 2.3))],
   none: () => [],
 };
 export const makeHat = kind => merge(HATS[kind]());
+// The face: one bent sheet over the front of the head, with a small hand-drawn picture on it (see FACE in retro.js).
+function face(lite) {
+  const n = lite ? 9 : 13, g = new THREE.PlaneGeometry(.44, .4, n, n), p = g.attributes.position, egg = (x, y, cy, cz, a, b, c) => { const q = 1 - (x / a) ** 2 - ((y - cy) / b) ** 2; return q > 0 ? cz + c * Math.sqrt(q) : -1; };
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + .9, e = Math.hypot((Math.abs(x) - .088) / .05, (y - .955) / .04), z = Math.max(egg(x, y, .9, 0, .262, .242, .232), egg(x, y, .935, .1, .2, .14, .135) + .018 * Math.exp(-(((y - 1.015) / .028) ** 2)) - .016 * Math.exp(-e * e), egg(x, y, .825, .13, .155, .11, .145)); p.setXYZ(i, x, y, z < 0 ? .03 : z + .004); }
+  g.computeVertexNormals(); return paint('r_face', g, 0xffffff, null, { fade: 0 });
+}
 export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, arms = true } = {}) {
   const l = [], s = (k, c, x, y, z, a, b = a, d = a) => l.push(paint(k, S(a > .1 && !lite ? 3 : a > .1 ? 2 : lite ? 1 : 2), c, at(x, y, z, a, b, d)));
   s('fur', FUR, 0, .42, 0, .24, .32, .2); s('fur', CREAM, 0, .4, .09, .17, .24, .14); s('fur', FUR, 0, .9, 0, .25, .23, .22);
-  s('skin', CREAM, -.08, .93, .13, .11, .12, .11); s('skin', CREAM, .08, .93, .13, .11, .12, .11); s('skin', CREAM, 0, .83, .15, .13, .085, .11);
+  l.push(face(lite));
   for (const k of [-1, 1]) {
-    s('fur', FUR, k * .28, .93, 0, .12, .13, .05); s('skin', 0xc98f7c, k * .28, .93, .04, .08, .09, .03);
-    s('wet', 0xf2ece0, k * .085, .95, .22, .045, .055, .03); s('wet', 0x2a1a1e, k * .08, .95, .245, .025, .032, .015); s('fur', FUR, k * .15, .1, .1, .1, .09, .15);
+    s('fur', FUR, k * .28, .93, 0, .12, .13, .05); s('skin', 0xa8765e, k * .28, .93, .04, .08, .09, .03);
+    s('fur', FUR, k * .15, .1, .1, .1, .09, .15);
     if (arms) l.push(paint('fur', tube([v3(k * .19, .62, 0), v3(k * .33, .5, .04), v3(k * .37, .36, .15)], [.07, .06, .055], 9), FUR)); if (arms) s('skin', CREAM, k * .37, .33, .16, .065);
   }
-  s('wet', 0x4b2a2c, 0, .865, .262, .03, .02, .02); l.push(paint('skin', tube([v3(-.07, .815, .245), v3(0, .795, .262), v3(.07, .815, .245)], [.006, .008, .006], 5), 0x5b3430));
   l.push(tail(v3(0, .2, -.18), 1, FUR), ...HATS[hat]().map(g => g.applyMatrix4(at(0, .9, 0))));
   return merge(l);
 }
@@ -85,6 +92,7 @@ export function makeFish(f) {
   l.push(paint('wet', S(3), f.c, at(0, 0, 0, L * .27, L * .42, L * .85), o));
   for (const [y, k] of [[.24, .5], [-.24, -.5]]) l.push(paint('wet', S(2), f.c, at(0, L * y, -L * .98, L * .035, L * .33, L * .15, k), o)); l.push(paint('wet', S(2), f.c, at(0, L * .42, -L * .05, L * .03, L * .2, L * .34, -.25), o));
   for (const k of [-1, 1]) l.push(paint('wet', S(1), f.c, at(k * L * .27, -L * .1, L * .25, L * .03, L * .1, L * .2, .5, k * .5), o), paint('wet', S(1), 0xe8dfc4, at(k * L * .17, L * .1, L * .53, L * .075)), paint('wet', S(1), 0x111111, at(k * L * .215, L * .1, L * .55, L * .05)));
+  if (f.drags) l.push(paint('wet', new THREE.SphereGeometry(L * .3, 8, 4, 0, 6.283, 0, 1.5), 0xd83838, at(0, L * .32, L * .42), { fade: 0 }), paint('wet', new THREE.CylinderGeometry(L * .3, L * .3, L * .05, 8), 0xd83838, at(0, L * .34, L * .66), { fade: 0 }), paint('wet', S(1), 0xf2ece0, at(0, -L * .16, L * .76, L * .16, L * .07, L * .1), { fade: 0 })); // a red cap and a cheeky grin
   return f.raw ? l : merge(l);
 }
 const PALE = new THREE.Color(0xd9cfb4);
@@ -153,8 +161,10 @@ export function buildWorld(scene) {
   for (const k of [-1.3, 1.3]) { const p = rules.clone().addScaledVector(along, k); post(v3(p.x, ground(p.x, p.z) - .3, p.z), v3(p.x, rules.y + 1.3, p.z), .09); }
   for (let i = 0; i < 6; i++) { const y = rules.y - 1 + i * .4; capsule(v3(rules.x, y, rules.z).addScaledVector(along, -1.4), v3(rules.x, y, rules.z).addScaledVector(along, 1.4), .15); plank(rules.x + Math.sin(ruleTurn) * .1, y, rules.z + Math.cos(ruleTurn) * .1, 2.96, .39, .08, 0x94866c, ruleTurn); }
 
+  buildLands(road);
+
   // ---------- one picture of the whole ground: soft contact shadows, grass or sand, dirt, large blotches ----------
-  const W = 200, M = 1024, onCliff = (x, z) => z < -22.8 && z > -44.2 && Math.abs(x) < 10.2, inCave = (x, z) => Math.abs(x) < 18 && z < -47 && z > -83.5;
+  const W = 280, M = 1280, onCliff = (x, z) => z < -22.8 && z > -44.2 && Math.abs(x) < 10.2, inCave = (x, z) => Math.abs(x) < 18 && z < -47 && z > -83.5;
   const grassy = (x, z) => onCliff(x, z) ? 1 : inCave(x, z) ? 0 : step(.25, 1.1, ground(x, z) + (fbm(x * .5 + 50, z * .5 + 50) - .5) * .9);
   const path = (x, z) => inCave(x, z) ? 1 : Math.max(step(2.1, .9, road(x + Math.sin(z) * .2, z) + (noise(x * 1.5 + 30, z * 1.5 + 30) - .5)), step(6, 3, Math.hypot(x, z - 51) + noise(x, z) * 2)) + step(.62, .75, fbm(x * .22 + 70, z * .22 + 70)) * .7;
   const shade = new Float32Array(M * M).fill(1); for (const [x, z, r, a] of AO) { const X = (x / W + .5) * M, Z = (z / W + .5) * M, R = r / W * M; for (let j = Math.max(0, Z - R | 0); j <= Math.min(M - 1, Z + R + 1); j++) for (let i = Math.max(0, X - R | 0); i <= Math.min(M - 1, X + R + 1); i++) { const d = Math.hypot(i + .5 - X, j + .5 - Z) / R; if (d < 1) shade[j * M + i] *= 1 - a * (1 - d) ** 1.4; } }
@@ -167,20 +177,29 @@ export function buildWorld(scene) {
     s.vertexShader = 'varying vec3 wp; varying float sh;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n wp=position; sh=.66+.36*max(0.,dot(normal,vec3(${new V(-.35, .85, .4).normalize().toArray().map(v => v.toFixed(4))})))+.06*normal.y;`);
     s.fragmentShader = 'varying vec3 wp; varying float sh; uniform sampler2D map_,t2,t3,t4; uniform vec3 lum;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec2 c=(floor(wp.xz*25.6)+.5)/25.6, uv=wp.xz/5.; vec4 k=texture2D(map_,c/${W}.+.5); float j=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5)*.3-.15;
       vec3 a=texture2D(t2,uv).rgb*mix(.8,1.2,k.a), b2=texture2D(t3,uv).rgb*1.05, d2=texture2D(t4,uv).rgb; if(c.x<-44.) d2*=vec3(1.3,1.22,1.05);
-      vec3 o=k.b*.85+(.5-k.a)*.9+j>.5?b2:a; if(k.g+j*.7<.5||k.b+j*1.5>.9) o=d2; if(wp.y<.12) o*=.72; if(wp.y<7.) o*=mix(1.,.55,clamp(-wp.y/2.5,0.,1.));
+      vec3 o=k.b*.85+(.5-k.a)*.9+j>.5?b2:a; if(k.g+j*.7<.5||k.b+j*1.5>.9) o=d2;
+      float J=j*9.+(k.a-.5)*9.; if(length(c-vec2(6.,-112.))+J<25.) o=mix(vec3(.27,.31,.36),vec3(.46,.5,.55),d2.g*2.4)*(k.b+j*1.5>.9?.8:1.);
+      if(length(c-vec2(-6.,106.))+J<20.) o=a.rrr*.55+vec3(.05,.035,.035); if(length(c-vec2(78.,-78.))+J<18.) o=mix(o,o.ggg*.8,.65);
+      if(length(c-vec2(-104.,34.))<18.) o=wp.y>1.1+j?a:d2*vec3(1.3,1.22,1.05); if(wp.y<.12) o*=.72; if(wp.y<7.) o*=mix(1.,.55,clamp(-wp.y/2.5,0.,1.));
       diffuseColor.rgb=o*1.45*sh*mix(1.,k.r,.7)*lum;`); };
+  // Neighbouring pieces of ground have more or fewer corners, so their edges do not quite meet. A hem hanging down from every edge hides the cracks.
+  const hem = (g, q) => { const p = g.attributes.position, n = g.attributes.normal, N = p.count, row = q + 1, e = []; for (let i = 0; i < q; i++) e.push([i + 1, i], [q * row + i, q * row + i + 1], [i * row, (i + 1) * row], [(i + 1) * row + q, i * row + q]);
+    const P = [...p.array], Q = [...n.array], ix = [...g.index.array], low = new Map(), drop = k => { if (!low.has(k)) { low.set(k, P.length / 3); P.push(p.getX(k), p.getY(k) - .9, p.getZ(k)); Q.push(n.getX(k), n.getY(k), n.getZ(k)); } return low.get(k); };
+    for (const [a, b] of e) { const c = drop(a), d = drop(b); ix.push(a, c, b, b, c, d); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.deleteAttribute('uv'); g.setIndex(ix); g.computeBoundingSphere(); };
+  // how many squares a far tile needs, so that what you see is never more than a few centimetres from what your hands feel
+  const detail = (X, Z) => { for (const q of [10, 16, 22, 27]) { const e = 40 / q; let bad = 0; for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const x = X - 20 + i * e, z = Z - 20 + j * e; if (Math.hypot(x, z) > 126) continue; bad = Math.max(bad, Math.abs(ground(x + e / 2, z + e / 2) - (ground(x + e, z) + ground(x, z + e)) / 2)); } if (bad < .2) return q; } return 31; };
   const land = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, f(p.getX(i), p.getZ(i))); g.computeVertexNormals(); const m = new THREE.Mesh(g, gm); scene.add(m); return m; };
-  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { const q = i === 2 && j === 2 ? 46 : Math.abs(i - 2) + Math.abs(j - 2) < 2 || j === 2 || (i === 0 && j === 3) ? 36 : 24, under = (x, z) => ground(x, z) - (PLACES.floors.some(f => Math.abs(x - f[0]) < f[2] && Math.abs(z - f[1]) < f[3]) ? .3 : 0), m = land(new THREE.PlaneGeometry(40, 40, q, q).rotateX(-Math.PI / 2).translate(-80 + i * 40, 0, -80 + j * 40), under), n = m.geometry.attributes.normal, p = m.geometry.attributes.position, t = v3(); for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); t.set(ground(x - .8, z) - ground(x + .8, z), 1.6, ground(x, z - .8) - ground(x, z + .8)).normalize(); n.setXYZ(k, t.x, t.y, t.z); } }
+  for (let J = 0; J < 7; J++) for (let I = 0; I < 7; I++) { const i = I - 1, j = J - 1; if (Math.hypot(i - 2, j - 2) > 3.7) continue; const far = i < 0 || j < 0 || i > 4 || j > 4, q = i === 2 && j === 2 ? 46 : far ? detail(I * 40 - 120, J * 40 - 120) : Math.abs(i - 2) + Math.abs(j - 2) < 2 || j === 2 || (i === 0 && j === 3) ? 36 : Math.max(24, detail(-80 + i * 40, -80 + j * 40)), under = (x, z) => ground(x, z) - (PLACES.floors.some(f => Math.abs(x - f[0]) < f[2] && Math.abs(z - f[1]) < f[3]) ? .3 : 0), m = land(new THREE.PlaneGeometry(40, 40, q, q).rotateX(-Math.PI / 2).translate(-80 + i * 40, 0, -80 + j * 40), under), n = m.geometry.attributes.normal, p = m.geometry.attributes.position, t = v3(); for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); t.set(ground(x - .8, z) - ground(x + .8, z), 1.6, ground(x, z - .8) - ground(x, z + .8)).normalize(); n.setXYZ(k, t.x, t.y, t.z); } hem(m.geometry, q); }
   for (const [x, z, w, d] of [[0, -41, 20.1, 6.1], [-6.1, -26, 7.8, 6.1], [6.1, -26, 7.8, 6.1], [-7.5, -33.5, 5, 9], [7.5, -33.5, 5, 9]]) land(new THREE.PlaneGeometry(w, d, 12, 10).rotateX(-Math.PI / 2).translate(x, 0, z), (X, Z) => 9.015);
 
   // far hills: one ring, fading into the haze
-  const hill = new THREE.PlaneGeometry(1, 1, 120, 10), hp = hill.attributes.position; for (let j = 0, i = 0; j <= 10; j++) for (let k = 0; k <= 120; k++, i++) { const a = k / 120 * 6.28318, f = j / 10, r = 91 + f * 62, b = k % 120, open = step(-.45, -.75, Math.cos(a)), h = (1 - open) * f * 26 * (.45 + fbm(b * .2, 3 + f, 24, 4) * 1.25) + (noise(b * .5, j * .9, 60) - .5) * 4 * f * (1 - open) - open * (4 + f * 20); hp.setXYZ(i, Math.cos(a) * r, ground(Math.cos(a) * 91, Math.sin(a) * 91) - .3 + h, Math.sin(a) * r); }
+  const hill = new THREE.PlaneGeometry(1, 1, 120, 10), hp = hill.attributes.position; for (let j = 0, i = 0; j <= 10; j++) for (let k = 0; k <= 120; k++, i++) { const a = k / 120 * 6.28318, f = j / 10, r = 131 + f * 62, b = k % 120, open = step(-.45, -.75, Math.cos(a)), h = (1 - open) * f * 26 * (.45 + fbm(b * .2, 3 + f, 24, 4) * 1.25) + (noise(b * .5, j * .9, 60) - .5) * 4 * f * (1 - open) - open * (4 + f * 20); hp.setXYZ(i, Math.cos(a) * r, ground(Math.cos(a) * 131, Math.sin(a) * 131) - .3 + h, Math.sin(a) * r); }
   hill.computeVertexNormals(); { const n = hill.attributes.normal; if (n.getY(300) < 0) { for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); const x = hill.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; } } hill.deleteAttribute('uv');
   const hills = merge([paint('r_hill', hill, 0x7f8a72, null, { each: (c, x, y) => c.lerp(FARC, clamp(y / 34) * .6) })]); scene.add(hills);
 
   // darker indoors
   const rooms = PLACES.floors; for (const g of P) { if (g.kind === 'r_lamp') continue; const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = inCave(x, z) && y < 8.7 && x < 17 ? dim(x, y, z) : rooms.some(f => Math.abs(x - f[0]) < f[2] && Math.abs(z - f[1]) < f[3] && y < f[4]) ? .74 : 1; if (k < 1) c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } }
-  const chunks = [], keep = G => { chunks.push(...G.children); scene.add(G); return G; }, scenery = keep(mergeChunks(P, 40, 125));
+  const chunks = [], keep = G => { chunks.push(...G.children); scene.add(G); return G; }, outer = g => { const p = g.attributes.position; return Math.hypot(p.getX(0), p.getZ(0)) > 88; }; keep(mergeChunks(P.filter(g => !outer(g)), 40, 104)); keep(mergeChunks(P.filter(outer), 40, 88));
 
   // ---------- small details: reeds and pebbles ----------
   const D = [];
@@ -201,7 +220,9 @@ export function buildWorld(scene) {
       void main(){ if(d<-.05) discard; ${fall ? 'vec3 c=texture2D(tx,vec2(w.x*.3,w.y*.13+t*.5)).rgb; float al=abs(w.x)+c.r*.5>2.35?0.:.93; if(al<.1) discard;' : 'float T=floor(t*12.)/12.; vec3 c=texture2D(tx,w.xz/5.+vec2(T*.02,T*.012)).rgb*1.5; float al=mix(.5,.88,clamp(d/1.6,0.,1.));'}
         c*=lum; c=mix(c,haze,smoothstep(24.,145.,length(w-cameraPosition))); gl_FragColor=linearToOutputTexel(vec4(c,al)); }` })); scene.add(m); return m; };
   flat(new THREE.PlaneGeometry(56, 47, 60, 50).rotateX(-Math.PI / 2).translate(0, 0, .5), (x, z) => -ground(x, z), 0);
-  flat(new THREE.PlaneGeometry(36, 100, 36, 80).rotateX(-Math.PI / 2).translate(-71, 0, 0), (x, z) => -ground(x, z)); flat(new THREE.PlaneGeometry(150, 300).rotateX(-Math.PI / 2).translate(-164, 0, 0), () => 4);
+  flat(new THREE.PlaneGeometry(36, 150, 26, 80).rotateX(-Math.PI / 2).translate(-71, 0, 0), (x, z) => -ground(x, z)); flat(new THREE.PlaneGeometry(40, 300, 20, 90).rotateX(-Math.PI / 2).translate(-109, 0, 0), (x, z) => -ground(x, z)); flat(new THREE.PlaneGeometry(150, 300).rotateX(-Math.PI / 2).translate(-204, 0, 0), () => 4);
+  flat(new THREE.PlaneGeometry(21, 18, 24, 20).rotateX(-Math.PI / 2).translate(1, 0, -107), (x, z) => -ground(x, z)); flat(new THREE.PlaneGeometry(17, 14, 20, 16).rotateX(-Math.PI / 2).translate(68, 0, 77), (x, z) => -ground(x, z)); flat(new THREE.PlaneGeometry(8, 8, 12, 12).rotateX(-Math.PI / 2).translate(-62, 0, 84), (x, z) => -ground(x, z));
+  flat(new THREE.PlaneGeometry(11, 11, 16, 16).rotateX(-Math.PI / 2).translate(CRATER.x, CRATER.y, CRATER.z), (x, z) => CRATER.y - ground(x, z));
   flat(new THREE.PlaneGeometry(46, 46, 66, 66).rotateX(-Math.PI / 2).translate(63, 0, 4), (x, z) => -ground(x, z) + .0); flat(new THREE.PlaneGeometry(20, 22, 30, 32).rotateX(-Math.PI / 2).translate(4, 0, -66), (x, z) => -ground(x, z));
   flat(new THREE.PlaneGeometry(10, 9).rotateX(-Math.PI / 2).translate(0, POND.y, -33.5), () => 1.3);
   flat(new THREE.PlaneGeometry(4.4, 6, 4, 12).rotateX(-Math.PI / 2).translate(0, POND.y, -26), () => .8);

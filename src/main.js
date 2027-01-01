@@ -8,7 +8,7 @@ import { ruleLines, wrap } from './rules.js';
 import { blocky, boards, fit as fitText } from './retro.js';
 import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, nameText, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
 import { badgeMesh, badgeNight } from './badges.js';
-import { badge, mayWear, earned } from './shared.js';
+import { badge, mayWear, earned, SECRETS } from './shared.js';
 import { Net } from './net.js';
 import { Friends } from './friends.js';
 import { UPPER, FORE, joint, bend } from './arms.js';
@@ -22,17 +22,17 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HAZE, 24, 145);
-const camera = new THREE.PerspectiveCamera(75, 1, .07, 300), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+const camera = new THREE.PerspectiveCamera(75, 1, .07, 420), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const world = buildWorld(scene);
 const fit = () => { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 88 : 75; camera.updateProjectionMatrix(); };
 addEventListener('resize', fit); fit();
 
 // ---------- saved progress ----------
-const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false, name: null, fur: null, set: null, id: null, blocks: [], agreed: false, badge: 'none', given: [], owner: false, wet: false, yanks: 0 };
+const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false, name: null, fur: null, set: null, id: null, blocks: [], agreed: false, badge: 'none', given: [], owner: false, wet: false, yanks: 0, secrets: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('monkey-lake') || '{}')); } catch {}
 if (!goodName(save.name)) save.name = randomName(); if (!goodFur(save.fur)) save.fur = furFrom(FUR); save.set = goodSettings(save.set); volume(save.set.volume);
 if (!/^[0-9a-f]{32}$/.test(save.id)) save.id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); // a random number, so a room knows you when you come back
-if (!Array.isArray(save.blocks)) save.blocks = []; if (!Array.isArray(save.given)) save.given = []; if (!badge(save.badge)) save.badge = 'none'; save.yanks = Math.max(0, save.yanks | 0);
+if (!Array.isArray(save.blocks)) save.blocks = []; if (!Array.isArray(save.given)) save.given = []; if (!Array.isArray(save.secrets)) save.secrets = []; if (!badge(save.badge)) save.badge = 'none'; save.yanks = Math.max(0, save.yanks | 0);
 const store = () => { try { localStorage.setItem('monkey-lake', JSON.stringify(save)); } catch {} drawInfo(); };
 
 // ---------- text panels ----------
@@ -95,17 +95,17 @@ function land(f, hand) {
 const fishing = new Fishing((e, f) => {
   if (e === 'cast') sfx.cast(); if (e === 'plop') { sfx.plop(); say('Wait for a bite...', 2); } if (e === 'miss') say('Aim for the water!');
   if (e === 'bite') { sfx.bite(); buzz(1, 1, 300); say(xr() ? 'Bite! Yank the rod up!' : touch ? 'Bite! Tap the rod button!' : 'Bite! Click!', 1.8); } if (e === 'gone') say('It got away. Wait for another');
-  if (e === 'hooked') { sfx.splash(); say(f.sly ? 'THE PHANTOM FLOUNDER! Hold on tight!' : f.pull ? `Something huge! Hold on to something!` : 'Hooked! Reel it in!'); }
+  if (e === 'hooked') { sfx.splash(); say(f.drags ? 'HEY! MY PUDDLE! Hold on!' : f.sly ? 'THE PHANTOM FLOUNDER! Hold on tight!' : f.pull ? `Something huge! Hold on to something!` : 'Hooked! Reel it in!'); }
   if (e === 'fight') { say("It's fighting! Stop reeling!", 1.6); buzz(1, .7, 200); } if (e === 'calm') say(fishing.fish?.sly && fishing.left ? 'Reel in short tugs!' : 'Reel!', 1.5);
   if (e === 'warn') { sfx.warn(); buzz(0, 1, 500); buzz(1, 1, 500); say(xr() ? 'GRAB SOMETHING with your left hand!' : touch ? 'Press HOLD ON near a tree, rock or the dock!' : 'HOLD E next to a tree, rock or the dock!', 1.7); }
   if (e === 'surge') { sfx.splash(); say(player.holding ? "It's pulling! Keep holding on!" : 'It has got you!', 2.1); }
-  if (e === 'snap') { sfx.snap(); buzz(1, 1, 200); say(f?.sly ? 'Snap! This one needs short tugs, not one long pull' : 'Snap! The line broke. Ease off when it fights', 3); } if (e === 'yanked') { sfx.splash(); say('Yanked into the lake! Hold on next time', 4); save.yanks++; pc.stale = true; badges(); store(); }
+  if (e === 'snap') { sfx.snap(); buzz(1, 1, 200); say(f?.drags ? 'Snap! HA HA. He broke your line' : f?.sly ? 'Snap! This one needs short tugs, not one long pull' : 'Snap! The line broke. Ease off when it fights', 3); } if (e === 'yanked') { sfx.splash(); say('Yanked into the lake! Hold on next time', 4); save.yanks++; pc.stale = true; badges(); store(); }
   if (e === 'tired') say(f ? `It is getting tired! ${f} more. Short tugs!` : 'It is worn out. Reel it in!', 2.5);
   if (e === 'far') say('Too far away. The line came loose'); if (e === 'in') say('Reeled in. Cast again!', 2); if (e === 'caught') land(f, 1);
 });
 
 // fish you can see, and grab with your bare hands
-const FAR = [[-67, 8, 'cove'], [-64, -6, 'cove'], [-69, 1, 'cove'], [66, 1, 'swamp'], [59, 4, 'swamp'], [4, -66, 'cave'], [3, -64, 'cave']];
+const FAR = [[-67, 8, 'cove'], [-64, -6, 'cove'], [-69, 1, 'cove'], [66, 1, 'swamp'], [59, 4, 'swamp'], [4, -66, 'cave'], [3, -64, 'cave'], [3, -106, 'frost'], [-2, -108, 'frost'], [66, 77, 'ruins'], [70, 76, 'ruins'], [-94, 30, 'island']];
 const swimmers = Array.from({ length: 16 }, (_, i) => {
   const pond = i >= 13, home = i < 6 ? new V(BRANCH.x + (i % 3) * .5, 0, (i % 2) * .6 - .3) : pond ? new V((i - 14) * 2.5, 8.85, -33.5) : new V(Math.cos(i * 1.9) * 10.5, 0, Math.sin(i * 1.9) * 10.5);
   const s = { home, zone: pond ? 'pond' : 'shallow', r: i < 6 ? .7 + (i % 3) * .35 : 1.6, a: i * 2, sp: (.5 + (i % 4) * .15) * (i % 2 ? 1 : -1), gone: 0, scare: 0 };
@@ -128,10 +128,10 @@ function upgrade() { const n = RODS[save.rod + 1]; if (!n) return say('You alrea
 
 // ---------- every button in the world ----------
 const BAIT = [['Worms', 60], ['Glow Worms', 220], ['Banana Bait', 700]], LUCK = [['Lucky Clover', 250], ['Moon Charm', 900], ['Golden Flounder Charm', 2500]];
-const HATN = { straw: ['Straw Hat', 0], party: ['Party Hat', 50], mushroom: ['Toadstool Cap', 150], pirate: ['Pirate Hat', 300], wizard: ['Wizard Hat', 600], fish: ['Fish Hat', 1000], crown: ['Golden Crown', -1], none: ['No hat', 0] };
-const FLY = { village: 'Village', cove: 'Cove', swamp: 'Swamp', cave: 'Cave' }, MODE = { derby: ['Fishing Derby', b => b ? `best: ${b}` : '3 minutes'], race: ['Ring Race', b => b ? `best: ${b} s` : 'gold: 60 s'], hunt: ['Tag: catch them', b => b ? `best: ${b} s` : 'you are it'], run: ['Tag: run away', b => b ? `best: ${b} s` : 'last 75 s'], stop: ['Stop game', () => 'or press B'] };
-function newQuest() { const l = FISH.filter(f => !f.sly && !f.pull && f.zone !== 'night' && f.name !== save.quest?.name), f = l[Math.random() * l.length | 0]; save.quest = { name: f.name, pay: Math.round(25 + (f.kg[0] + f.kg[1]) * f.price * .9) }; } if (!save.quest) newQuest();
-const WHERE = { shallow: 'the lake', deep: 'the deep lake', falls: 'the waterfall', pond: 'the secret pond', cove: 'the cove', swamp: 'the swamp', cave: 'the cave' };
+const HATN = { straw: ['Straw Hat', 0], party: ['Party Hat', 50], mushroom: ['Toadstool Cap', 150], pirate: ['Pirate Hat', 300], wizard: ['Wizard Hat', 600], fish: ['Fish Hat', 1000], crown: ['Golden Crown', -1], bucket: ['The Bucket', -1], none: ['No hat', 0] };
+const FLY = { village: 'Village', cove: 'Cove', swamp: 'Swamp', cave: 'Cave', frost: 'Frost Peak', ember: 'Volcano', ruins: 'Ruins', island: 'Island' }, MODE = { derby: ['Fishing Derby', b => b ? `best: ${b}` : '3 minutes'], race: ['Ring Race', b => b ? `best: ${b} s` : 'gold: 60 s'], hunt: ['Tag: catch them', b => b ? `best: ${b} s` : 'you are it'], run: ['Tag: run away', b => b ? `best: ${b} s` : 'last 75 s'], lava: ['Lava Rising', b => b ? `best: ${b} s` : 'climb!'], grab: ['Banana Rush', b => b ? `best: ${b}` : '75 seconds'], frenzy: ['Fish Slap', b => b ? `best: ${b}` : '60 seconds'], lap: ['The Big Lap', b => b ? `best: ${b} s` : 'gold: 150 s'], stop: ['Stop game', () => 'or press B'] };
+function newQuest() { const l = FISH.filter(f => !f.sly && !f.hidden && !f.pull && f.zone !== 'night' && f.name !== save.quest?.name), f = l[Math.random() * l.length | 0]; save.quest = { name: f.name, pay: Math.round(25 + (f.kg[0] + f.kg[1]) * f.price * .9) }; } if (!save.quest) newQuest();
+const WHERE = { shallow: 'the lake', deep: 'the deep lake', falls: 'the waterfall', pond: 'the secret pond', cove: 'the cove', swamp: 'the swamp', cave: 'the cave', frost: 'the frozen lake', ember: 'the volcano', ruins: 'the old ruins', island: 'the sea by the island' };
 const worth = () => save.bag.reduce((a, f) => a + f.value, 0), bananaN = world.places.bananas.length;
 function define(id) {
   const [k, x] = id.split(':'), red = [132, 96, 78], teal = [104, 112, 96], gold = [134, 116, 80], plum = [112, 98, 92], grey = [100, 94, 84];
@@ -140,10 +140,11 @@ function define(id) {
   if (k === 'bait') return [gold, () => { const n = BAIT[save.bait]; return n ? [n[0], `${n[1]} fish bits`] : ['Best bait', 'you own it']; }, () => { const n = BAIT[save.bait]; if (!n) return say('You already have the best bait'); if (pay(n[1], `${n[0]}! Fish bite faster`)) { save.bait++; store(); } }];
   if (k === 'bag') return [grey, () => [`${save.coins} fish bits`, `${save.bag.length} fish in bag`], () => say(`${save.coins} fish bits. ${save.bananas.length} of ${bananaN} golden bananas`)];
   if (k === 'charm') return [plum, () => { const n = LUCK[save.luck]; return n ? [n[0], `${n[1]} fish bits`] : ['All charms', 'you own them']; }, () => { const n = LUCK[save.luck]; if (!n) return say('You have every charm'); if (pay(n[1], `${n[0]}! Rare fish will find you`)) { save.luck++; store(); } }];
-  if (k === 'hat') return [save.hat === x ? teal : plum, () => [HATN[x][0], save.hat === x ? 'wearing it' : save.hats.includes(x) ? 'put it on' : x === 'crown' ? `${save.bananas.length}/${bananaN} bananas` : `${HATN[x][1]} fish bits`], () => { if (!save.hats.includes(x)) { if (x === 'crown') { sfx.no(); return say(`Find all ${bananaN} golden bananas to earn the crown`); } if (!pay(HATN[x][1], `${HATN[x][0]}! Look in the mirror`)) return; save.hats.push(x); } save.hat = x; dress(); store(); }];
-  if (k === 'mode') return [x === 'stop' ? grey : { derby: teal, race: gold, hunt: red, run: plum }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? stopGame() : net.inside ? net.act('start', { m: x === 'derby' || x === 'race' ? x : 'tag' }) : modes.start(x)];
+  if (k === 'hat') return [save.hat === x ? teal : plum, () => [HATN[x][0], save.hat === x ? 'wearing it' : save.hats.includes(x) ? 'put it on' : x === 'crown' ? `${save.bananas.length}/${bananaN} bananas` : x === 'bucket' ? `${save.secrets.length}/${SECRETS} secrets` : `${HATN[x][1]} fish bits`], () => { if (!save.hats.includes(x)) { if (x === 'bucket') { sfx.no(); return say('Only for somebody who knows every secret'); } if (x === 'crown') { sfx.no(); return say(`Find all ${bananaN} golden bananas to earn the crown`); } if (!pay(HATN[x][1], `${HATN[x][0]}! Look in the mirror`)) return; save.hats.push(x); } save.hat = x; dress(); store(); }];
+  if (k === 'mode') return [x === 'stop' ? grey : { derby: teal, race: gold, hunt: red, run: plum, lava: red, grab: gold, frenzy: teal, lap: plum }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? stopGame() : net.inside && ['derby', 'race', 'hunt', 'run'].includes(x) ? net.act('start', { m: x === 'derby' || x === 'race' ? x : 'tag' }) : modes.start(x)];
   if (k === 'quest') return [gold, () => [`I need: ${save.quest.name}`, `${save.quest.pay} fish bits`], () => say(`Look in ${WHERE[FISH.find(f => f.name === save.quest.name).zone]}`, 4)];
   if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Thanks! +${save.quest.pay} fish bits`, 4); newQuest(); store(); }];
+  if (k === 'rune') return [grey, () => [x.toUpperCase(), ''], () => rune(x)];
   return [red, () => [FLY[x], 'launch!'], () => { const c = world.places.cannons[x]; player.launch(new V(c.x, ground(c.x, c.z) + .75, c.z), 3.2); fishing.reset(); sfx.boom(); buzz(0, 1, 300); buzz(1, 1, 300); say(`Off to ${FLY[x]}!`, 2); }];
 }
 const stall = [.5, -.5].map((o, i) => ({ id: i ? 'rod' : 'sell', x: SHOP.x + o, y: SHOP.y + .58, z: SHOP.z - .33, yaw: Math.PI, size: .75 }));
@@ -166,6 +167,10 @@ const TALK = {
   nana: [0x85604e, 'straw', 'Cook', ['Bring me the fish on my sign. I will pay you.']],
   salt: [0x8a8580, 'pirate', 'Sailor', ['You can climb the stones on the lighthouse.', 'The mast on the wreck has a banana on top.']],
   moss: [0x6f7a4a, 'mushroom', 'Charm seller', ['Charms bring rare fish.', 'The biggest mushroom bounces the highest.', 'There is a very big fish in this swamp.']],
+  pip: [0x8a8f98, 'party', 'Ice fisher', ['The igloo stays warm. Do not ask how.', 'Something on the peak never comes down.', 'Frostjaw will pull you right in.']],
+  cinder: [0x4a3f3c, 'none', 'Volcano watcher', ['Climb up. The water on top is nice and warm.', 'Not every rock out here is a real rock.']],
+  pebble: [0x6f7a5a, 'wizard', 'Explorer', ['Four marks in the temple. One right order.', 'The dead know the order. Look behind them.', 'There is a room with no door.']],
+  coco: [0x9a7048, 'straw', 'Castaway', ['I buried it. Then I forgot where.', 'X marks something. Hit it hard, three times.', 'No, I do not want to be rescued.']],
 };
 const folk = world.places.folk.map(f => { const [fur, hat, name, lines] = TALK[f.who], m = makeMonkey({ fur, hat, lite: true }); m.scale.setScalar(1.05); m.position.set(f.x, f.y, f.z); m.rotation.y = f.yaw; scene.add(m); return { m, name, lines, yaw: f.yaw, i: 0, t: 0 }; });
 const bubble = panel(700, 140, 1); bubble.material.depthTest = false; bubble.renderOrder = 8; bubble.visible = false; scene.add(bubble); let talker = null;
@@ -173,7 +178,7 @@ const bubble = panel(700, 140, 1); bubble.material.depthTest = false; bubble.ren
 // ---------- golden bananas ----------
 const banGeo = merge([paint('glow', tube([new V(-.16, .1, 0), new V(-.09, -.03, 0), new V(.03, -.06, 0), new V(.15, .04, 0)], [.018, .052, .055, .014], 10, 4), 0xf0b92e, null, { fade: 0, each: (c, x, y, z, a, b) => c.multiplyScalar(.75 + b * .3) }), paint('glow', S(1), 0x6a4a20, at(-.165, .11, 0, .02))]);
 const bananas = world.places.bananas.map((p, i) => { const m = banGeo.clone(); m.position.set(...p); m.scale.setScalar(1.25); m.got = save.bananas.includes(i); scene.add(m); return m; });
-function takeBanana(i) { bananas[i].got = true; bananas[i].visible = false; save.bananas.push(i); save.coins += 25; sfx.banana(); const n = save.bananas.length; if (n === bananaN) { save.hats.push('crown'); save.hat = 'crown'; dress(); say('You found every banana. You get the crown', 8); } else say(`Golden banana! ${n} of ${bananaN}. +25 fish bits`, 3.5); store(); }
+function takeBanana(i) { bananas[i].got = true; bananas[i].visible = false; save.bananas.push(i); save.coins += 25; sfx.banana(); const n = save.bananas.length; if (n === bananaN) { if (!save.hats.includes('crown')) save.hats.push('crown'); save.hat = 'crown'; dress(); say('You found every banana. You get the crown', 8); } else say(`Golden banana! ${n} of ${bananaN}. +25 fish bits`, 3.5); store(); }
 
 // ---------- fish museum ----------
 const wallFish = []; museum = () => FISH.forEach((f, i) => {
@@ -273,6 +278,23 @@ let pins = []; function pinUp() { pins.forEach(p => p.removeFromParent()); pins 
 // ---------- game modes ----------
 const modes = new Modes({ say: (t, s) => say(t, s), win: c => { save.coins += c; store(); }, sound: n => sfx[n]?.(), best: save.best });
 const botMesh = [0xa07c58, 0x77706a, 0x7d5848, 0x94805e].map((fur, i) => { const m = makeMonkey({ fur, hat: ['party', 'none', 'mushroom', 'straw'][i], lite: true }); m.scale.setScalar(.85); m.visible = false; scene.add(m); return m; });
+const slapFish = [0, 1, 2, 3, 4, 5, 6].map(i => { const m = makeFish({ ...FISH[[0, 1, 3, 6, 10, 11, 14][i]], len: .42 }); m.visible = false; scene.add(m); return m; }), rush = banGeo.clone(); rush.scale.setScalar(2.2); rush.visible = false; scene.add(rush);
+const lavaMesh = new THREE.Mesh(new THREE.PlaneGeometry(260, 260).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: (() => { const n = 64, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const x = i % n, y = i / n | 0, v = Math.sin(x * .29 + Math.sin(y * .196) * 2) + Math.sin(y * .39 + Math.sin(x * .098) * 3) + Math.random() * .7, c = v > 1.1 ? [250, 200, 70] : v > .3 ? [232, 110, 30] : v > -.7 ? [190, 58, 22] : [84, 30, 24]; d.set([...c, 255], i * 4); } const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(65, 65); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })() })); lavaMesh.visible = false; scene.add(lavaMesh);
+
+// ---------- secrets ----------
+const SECRET = { snowman: 'The coldest monkey. He needed a friend', hottub: 'A hot bath inside a volcano', boulder: 'You walked right through a rock', vault: 'The room with no door', treasure: 'Buried treasure', ghost: 'You shook hands with a ghost', puddle: 'No big kids allowed in here' };
+const vault = world.places.vault, slabMesh = merge([paint('rock', new THREE.BoxGeometry(1.55, 2.6, .5), 0x7f857a)]); slabMesh.position.set(vault.x, vault.y, vault.z); scene.add(slabMesh); const ORDER = ['fish', 'moon', 'hand', 'sun']; let runes = 0, digs = 0, digIn = false;
+function openVault() { vault.shape.c.y = -40; slabMesh.visible = false; vault.open = true; } if (save.secrets.includes('vault')) openVault();
+function rune(x) { if (vault.open) return say('It is already open'); if (x === ORDER[runes]) { sfx.ring(); if (++runes === 4) { openVault(); sfx.boom(); say('Something heavy moved, behind the temple', 5); } } else { runes = x === ORDER[0] ? 1 : 0; sfx.no(); say('The stones go quiet', 2); } }
+const ghost = makeMonkey({ fur: 0xc4d0d4, hat: 'none', lite: true }); ghost.visible = false; scene.add(ghost);
+function found(id) { save.secrets.push(id); const n = save.secrets.length, all = n >= SECRETS; save.coins += 100; if (all && !save.hats.includes('bucket')) { save.hats.push('bucket'); save.hat = 'bucket'; dress(); roomSync(); } sfx.win(); say(`SECRET! ${SECRET[id]}. ${n} of ${SECRETS}. +100 fish bits${all ? '. You get THE BUCKET' : ''}`, 7); badges(); store(); }
+function secrets(now, touches) {
+  const g = world.places.ghost; ghost.visible = save.night && !save.secrets.includes('ghost') && player.head.distanceTo(g) < 26; if (ghost.visible) { ghost.position.set(g.x + Math.sin(now * .0006) * 1.5, g.y - .7 + Math.sin(now * .002) * .15, g.z); ghost.rotation.y = Math.atan2(player.head.x - ghost.position.x, player.head.z - ghost.position.z); }
+  for (const s of world.places.secrets) { if (save.secrets.includes(s.id) || player.head.distanceTo(s.p) > s.r + 3) continue;
+    if (s.id === 'ghost') { if (ghost.visible && touches(tmp.copy(ghost.position).setY(ghost.position.y + .6), .5)) found(s.id); continue; }
+    const t = touches(s.p, s.r); if (s.id === 'treasure') { const low = t && player.hands.some(h => h.last && h.last.distanceTo(s.p) < s.r) || (!xr() && t && keys.KeyF); if (low && !digIn) { digs++; sfx.tap(1); splashAt(s.p); if (digs >= 3) found(s.id); else say('You dig. There is something down there', 2); } digIn = low; continue; }
+    if (s.id === 'vault' && !vault.open) continue; if (s.id === 'hottub' && player.head.y > s.p.y + 1.6) continue; if (t) found(s.id); }
+}
 const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1.35, .07, 5, 16), new THREE.MeshBasicMaterial({ color: 0xd8b04a })), ringNext = new THREE.Mesh(ringMesh.geometry, new THREE.MeshBasicMaterial({ color: 0xd8b04a, transparent: true, opacity: .35 }));
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xd8b04a, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide })); scene.add(ringMesh, ringNext, beam);
 const board = panel(800, 190, .72); board.material.depthTest = false; board.renderOrder = 9; board.visible = false; scene.add(board); let lastBoard = '';
@@ -312,7 +334,9 @@ function life(now, dt, look, side) {
   }
   // modes
   if (playing) modes.update(dt, H, hs); botMesh.forEach((m, i) => { const b = modes.bots[i]; m.visible = !!b; if (!b) return; m.position.copy(b.pos); m.position.y -= .36; m.rotation.y += Math.atan2(Math.sin(b.yaw - m.rotation.y), Math.cos(b.yaw - m.rotation.y)) * Math.min(1, dt * 10); m.rotation.x = b.out ? 0 : Math.min(.35, b.air * 1.2); const q = b.out ? 1 + Math.sin(now * .01 + i) * .06 : 1 + Math.min(.15, b.air * .4); m.scale.set(.85, .85 * q, .85); });
-  const group = net.game?.mine && net.game.m === 'race' ? net.game : null, race = modes.name === 'race' || !!group, at17 = group ? group.r[net.n] : modes.ring, put = (m, k) => { const r = RINGS[k]; m.visible = race && !!r; if (!m.visible) return; const a = RINGS[k - 1] || [0, 46]; m.position.set(r[0], ground(r[0], r[1]) + 1.25, r[1]); m.rotation.y = Math.atan2(r[0] - a[0], r[1] - a[1]); }; put(ringMesh, at17); put(ringNext, at17 + 1); beam.visible = race && ringMesh.visible; if (race) beam.position.copy(ringMesh.position); ringMesh.scale.setScalar(1 + Math.sin(now * .006) * .04);
+  const group = net.game?.mine && net.game.m === 'race' ? net.game : null, list = group ? RINGS : modes.rings || RINGS, race = modes.name === 'race' || modes.name === 'lap' || !!group, at17 = group ? group.r[net.n] : modes.ring, put = (m, k) => { const r = list[k]; m.visible = race && !!r; if (!m.visible) return; const a = list[k - 1] || [0, 46]; m.position.set(r[0], ground(r[0], r[1]) + 1.25, r[1]); m.rotation.y = Math.atan2(r[0] - a[0], r[1] - a[1]); }; put(ringMesh, at17); put(ringNext, at17 + 1); rush.visible = modes.name === 'grab' && !!modes.spot; beam.visible = (race && ringMesh.visible) || rush.visible; if (race) beam.position.copy(ringMesh.position); if (rush.visible) { rush.position.copy(modes.spot); rush.rotation.y = now * .003; beam.position.copy(modes.spot); }
+  lavaMesh.visible = modes.name === 'lava'; if (lavaMesh.visible) { lavaMesh.position.set(Math.round(H.x / 4) * 4, modes.lava, Math.round(H.z / 4) * 4); lavaMesh.material.map.offset.set(now * .00006 % 1, now * .00004 % 1); }
+  slapFish.forEach((m, i) => { const f = modes.name === 'frenzy' ? modes.fish[i] : null; m.visible = !!f; if (f) { m.position.copy(f.p); m.lookAt(tmp.copy(f.p).add(f.v)); m.rotateZ(f.hit ? now * .02 : Math.sin(now * .02) * .3); } }); if (playing) secrets(now, touches); ringMesh.scale.setScalar(1 + Math.sin(now * .006) * .04);
   const st = net.status() || modes.status(), k = st ? st.join('|') : ''; board.visible = playing && !!st; if (st && k !== lastBoard) { lastBoard = k; board.draw((x, w, h) => { dark(x, w, h); fitText(x, st[0], w / 2, 62, w - 40, 9, '#e0c060'); fitText(x, st[1], w / 2, 142, w - 40, 5, '#e6e0d0'); }); } if (st) { tmp.copy(H).addScaledVector(look, 1.5); tmp.y += .55; board.position.lerp(tmp, board.position.distanceTo(tmp) > 2 ? 1 : .12); board.lookAt(H); }
   // small moving lights
   const fp = flies.geometry.attributes.position; for (let i = 0; i < flyHome.length; i++) { const h = flyHome[i], a = now * .0005 + i * 1.7; fp.setXYZ(i, h[0] + Math.sin(a * 1.3) * .9, (i >= 60 && !save.night) || Math.hypot(h[0] - H.x, h[2] - H.z) < 2.6 ? -9 : h[1] + Math.sin(a * 2.1) * .4, h[2] + Math.cos(a) * .9); } fp.needsUpdate = true;
@@ -491,4 +515,4 @@ function frame(now, xf) {
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { hgt: ground, splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };

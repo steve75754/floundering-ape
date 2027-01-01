@@ -7,7 +7,8 @@ const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z);
 
 // Things the game needs to find again: where to put buttons, people, bananas and so on.
 export const PLACES = { buttons: [], folk: [], bananas: [], floors: [], labels: [], clear: [], cannons: {}, fires: [] };
-export const PATHS = [[[0, 19], [0, 72]], [[-12, 44], [12, 44]], [[-12, 57], [12, 57]], [[0, 30], [-26, 22], [-36, 4], [-50, 2]], [[0, 30], [28, 22], [44, 8]], [[28, 22], [33, 2], [22, -24], [20, -46], [19, -62], [13, -62]], [[-36, 4], [-33, -18], [-50, -30], [-57, -30]]];
+export const PATHS = [[[0, 19], [0, 72]], [[-12, 44], [12, 44]], [[-12, 57], [12, 57]], [[0, 30], [-26, 22], [-36, 4], [-50, 2]], [[0, 30], [28, 22], [44, 8]], [[28, 22], [33, 2], [22, -24], [20, -46], [19, -62], [13, -62]], [[-36, 4], [-33, -18], [-50, -30], [-57, -30]],
+  [[22, -46], [26, -62], [27, -86], [14, -97], [-10, -99]], [[27, -62], [50, -72], [66, -78], [86, -78]], [[12, 50], [30, 62], [50, 64], [72, 64]], [[2, 76], [12, 84], [15, 96]], [[-3, 64], [-16, 66], [-30, 74], [-52, 80]]];
 const clear = (x, z, r) => PLACES.clear.push([x, z, r]);
 const glow = (g, c, m) => P.push(paint('glow', g, c, m, { fade: 0 }));
 const lamp = (x, y, z, r = .1, c = 0xd8c48c) => { glow(S(1), c, at(x, y, z, r, r * 1.25, r)); };
@@ -82,15 +83,16 @@ function village() {
   const mz = -.9; for (const k of [-1, 1]) { H.solid(k * 2.55, 1.5, mz, 2.8, 3, .14); for (let i = 0; i < 7; i++) H.board(k * 2.55, .21 + i * .43, mz, 2.8, .41, .14, 0xb39a7c); H.board(k * 1.12, 1.15, mz + .05, .14, 2.3, .2, 0xb08a45); }
   H.solid(0, 1.1, mz, 2.3, 2.2, .1); H.solid(0, 2.65, mz, 2.3, .75, .14); H.board(0, 2.65, mz, 2.3, .75, .14, 0xb39a7c); H.board(0, 2.28, mz + .05, 2.38, .14, .2, 0xb08a45); H.board(0, .05, mz + .05, 2.38, .1, .2, 0xb08a45);
   PLACES.mirror = { p: H.at(0, 0, mz), n: H.at(0, 0, mz + 1).sub(H.at(0, 0, mz)).setY(0) };
-  ['straw', 'party', 'mushroom', 'pirate'].forEach((n, i) => button(H, 'hat:' + n, -3.83, .62 + (i % 2) * .5, .6 + (i >> 1) * .85, Math.PI / 2, .7)); ['wizard', 'fish', 'crown', 'none'].forEach((n, i) => button(H, 'hat:' + n, 3.83, .62 + (i % 2) * .5, .6 + (i >> 1) * .85, -Math.PI / 2, .7));
+  ['straw', 'party', 'mushroom', 'pirate'].forEach((n, i) => button(H, 'hat:' + n, -3.83, .62 + (i % 2) * .5, .6 + (i >> 1) * .85, Math.PI / 2, .7)); button(H, 'hat:bucket', 3.83, .87, 2.3, -Math.PI / 2, .7); ['wizard', 'fish', 'crown', 'none'].forEach((n, i) => button(H, 'hat:' + n, 3.83, .62 + (i % 2) * .5, .6 + (i >> 1) * .85, -Math.PI / 2, .7));
   person('hattie', H.at(-2.2, 0, .1), H.yaw + .5); banana(...H.at(0, 5.15, 0).toArray());
 
   const A = house({ x: -16, z: 43, w: 11, d: 9, turns: 1, h: 3.4, roof: 0x6b7070 }); shopSign(A, 'Fish Museum');
   for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { const p = A.at(-4.5 + i * 1.5, 2.55 - r * .95, -4.28); (PLACES.museum ||= []).push({ x: p.x, y: p.y, z: p.z, yaw: A.yaw }); A.board(-4.5 + i * 1.5, 2.55 - r * .95, -4.37, 1.36, .82, .05, 0x5d4a3c); }
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const p = A.at(-5.28, 2.55 - r * .95, -3.1 + i * 1.5); PLACES.museum.push({ x: p.x, y: p.y, z: p.z, yaw: A.yaw + Math.PI / 2 }); A.board(-5.37, 2.55 - r * .95, -3.1 + i * 1.5, .05, .82, 1.36, 0x5d4a3c); }
   PLACES.museumAt = A.at(0, 1, 0); person('fig', A.at(3.6, 0, -2), A.yaw - .5); table(A, -3.6, 2, 1.8, .9); table(A, 3.6, 2, 1.8, .9); banana(...A.at(-3.6, .95, 2).toArray());
 
   const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Games');
-  ['derby', 'race', 'hunt', 'run'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + i * 1.9, .95, -4.3, 0, 1); }); button(L, 'mode:stop', 4.6, .95, -4.3, 0, .8); label(L, 'Pick a game', 0, 2.1, -4.3, 3);
+  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:stop', 3.7, .94, -4.3, 0, .9); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
   person('bongo', L.at(-4.6, 0, -2.6), L.yaw + .5); for (const x of [-3.4, 3.4]) { table(L, x, 1.4); for (const k of [-.6, .6]) stool(L.at(x + k, 0, 2.3)); } banana(...L.at(0, 3.6, 1.8).toArray());
 
   // the computer: a plain wooden box with a screen (see computer.js)
@@ -123,7 +125,7 @@ function village() {
   // an arch over the road
   for (const k of [-2.3, 2.3]) post(v3(k, ground(k, 31) - .3, 31), v3(k, ground(k, 31) + 3.4, 31), .14); solidPlank(0, ground(0, 31) + 3.3, 31, 5.2, .6, .16, 0x775c42); for (const k of [-1, 1]) PLACES.labels.push({ text: 'Village', x: 0, y: ground(0, 31) + 3.3, z: 31 + k * .1, yaw: k > 0 ? 0 : Math.PI, w: 4.6, big: true });
   cannon('village', -8, 33, Math.PI * 1.25, ['cove', 'swamp', 'cave']);
-  signpost(2.6, 26.5, [['Village', -Math.PI / 2], ['Swamp', .2], ['Cave', .5], ['Cove', Math.PI - .1]]);
+  cannon('far', 9, 31.5, Math.PI * .85, ['frost', 'ember', 'ruins', 'island']); signpost(2.6, 26.5, [['Village', -Math.PI / 2], ['Swamp', .2], ['Cave', .5], ['Cove', Math.PI - .1]]);
   for (let i = 0; i < 26; i++) { const x = (rnd() - .5) * 46, z = 34 + rnd() * 40; if (Math.abs(x) > 6 && !PLACES.clear.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] - 1)) bush(x, z); }
 }
 function barrel(p) { ball(p.x, p.y + .35, p.z, .33); P.push(paint('wood', tube([v3(p.x, p.y, p.z), v3(p.x, p.y + .36, p.z), v3(p.x, p.y + .74, p.z)], [.25, .33, .25], 12, 3), 0xa08260), paint('wood', new THREE.CircleGeometry(.25, 12), DARK, at(p.x, p.y + .73, p.z, 1, 1, 1, -Math.PI / 2))); for (const h of [.16, .56]) P.push(paint('pebble', new THREE.TorusGeometry(.3, .014, 4, 14), 0x55504a, at(p.x, p.y + h, p.z, 1, 1, 1, Math.PI / 2))); near(p.x, p.z, .8); }
@@ -198,6 +200,7 @@ function cave() {
   banana(-11, 1, -76); banana(-3.5, 11.6, -76); banana(11, 1, -52.5); cannon('cave', 25, -56, -.4, ['village']); signpost(21.5, -44, [['Cave', Math.PI / 2], ['Lake', -Math.PI / 2]]);
   zipline(v3(13, 12.7, -60), v3(46, ground(46, -4) + 2.6, -4)); clear(0, -65, 26);
 }
+export { house, table, button, label, person, banana, cannon, zipline, lantern, barrel, deadTree, palm, crystal, bush, lamp, glow, strip, clear };
 export function buildRegions() {
   village(); cove(); swamp(); cave();
   // from the secret pond, back over the lake to the village road
