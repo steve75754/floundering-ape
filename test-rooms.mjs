@@ -32,6 +32,7 @@ ok('nobody is told secret ids', !JSON.stringify(c.got).includes(a.id) && /^[0-9a
 b.send({ t: 'p', d: pose(3) }); await settle(); ok('moves are passed on, but not back to you', a.last('p')?.n === b.n && a.last('p').d[0] === 3 && !b.count('p'));
 { const n = a.count('p'); b.send({ t: 'p', d: pose(90) }); b.send({ t: 'p', d: [1, 2] }); await settle(); ok('teleporting is not passed on', a.count('p') === n); }
 b.send({ t: 'look', name: [5, 5, 5], fur: [.9, .9, .9], hat: 'wizard', rod: 2 }); await settle(); ok('a new name and color is passed on', a.sees[b.n].name.join() === '5,5,5' && a.sees[b.n].hat === 'wizard');
+b.send({ t: 'look', name: [5, 5, 5], fur: [.9, .9, .9], hat: 'wizard', rod: 2, hold: 7 }); await settle(); ok('the fish you hold is passed on', a.sees[b.n].hold === 7); b.send({ t: 'look', name: [5, 5, 5], fur: [.9, .9, .9], hat: 'wizard', rod: 2, hold: 'rude' }); await settle(); ok('a made up fish is not', a.sees[b.n].hold === -1);
 b.send({ t: 'night', on: true }); await settle(); ok('day and night are shared', a.last('night')?.on === true);
 a.send({ t: 'fish', name: 'Mudzilla', kg: 60 }); await wait(2100); a.send({ t: 'fish', name: 'Mudzilla', kg: 99999 }); a.send({ t: 'fish', name: 'Rude Word', kg: 1 }); await settle(); ok('catches are passed on, made up ones are not', b.count('fish') === 1);
 

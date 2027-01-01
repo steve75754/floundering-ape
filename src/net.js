@@ -1,5 +1,5 @@
 // Talks to the room server. No drawing in here. Nothing happens until you make or join a room.
-import { goodName, goodFur, goodCode, nameText, HATS, GIVEN, badge } from './shared.js';
+import { goodName, goodFur, goodCode, nameText, HATS, GIVEN, badge, goodHold } from './shared.js';
 
 // Where the room server lives. Empty means playing together is switched off.
 export const SERVER = 'https://floundering-ape.flounderfounder.workers.dev';
@@ -35,7 +35,7 @@ export class Net {
     const p = this.players.get(m.n);
     if (m.t === 'no') this.why = String(m.why).slice(0, 60);
     else if (m.t === 'in') { clearTimeout(this.slow); this.state = 'in'; this.tries = 0; this.code = goodCode(m.code) ? m.code : null; this.n = m.n; this.owner = !!m.owner; this.given = Array.isArray(m.given) ? m.given.filter(b => GIVEN.includes(b)) : null; this.on('in', m); }
-    else if (m.t === 'add' && m.p && m.p.n !== this.n && goodName(m.p.name) && goodFur(m.p.fur)) { const q = m.p, o = this.players.get(q.n), fresh = !o || o.tag !== q.tag; if (o && fresh) this.on('gone', o); const r = { ...(fresh ? { pose: null } : o), n: q.n, tag: String(q.tag), name: q.name, fur: q.fur, hat: HATS.includes(q.hat) ? q.hat : 'none', rod: q.rod | 0, badge: badge(q.badge) ? q.badge : 'none', given: Array.isArray(q.given) ? q.given : [] }; this.players.set(q.n, r); this.on(fresh ? 'came' : 'changed', r); }
+    else if (m.t === 'add' && m.p && m.p.n !== this.n && goodName(m.p.name) && goodFur(m.p.fur)) { const q = m.p, o = this.players.get(q.n), fresh = !o || o.tag !== q.tag; if (o && fresh) this.on('gone', o); const r = { ...(fresh ? { pose: null } : o), n: q.n, tag: String(q.tag), name: q.name, fur: q.fur, hat: HATS.includes(q.hat) ? q.hat : 'none', rod: q.rod | 0, hold: goodHold(q.hold), badge: badge(q.badge) ? q.badge : 'none', given: Array.isArray(q.given) ? q.given : [] }; this.players.set(q.n, r); this.on(fresh ? 'came' : 'changed', r); }
     else if (m.t === 'bye' && p) { this.players.delete(m.n); this.on('gone', p); }
     else if (m.t === 'p' && p && goodPose(m.d)) p.pose = m.d;
     else if (m.t === 'fish' && p) this.on('fish', { p, name: String(m.name).slice(0, 30), kg: +m.kg || 0 });

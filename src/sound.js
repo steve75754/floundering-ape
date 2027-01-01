@@ -23,6 +23,7 @@ export const sfx = {
   ribbit: k => { for (let i = 0; i < 7; i++) tone(210 * k, 320 * k, .028, 'sawtooth', .14, i * .03); for (let i = 0; i < 8; i++) tone(300 * k, 430 * k, .03, 'sawtooth', .17, .27 + i * .032); },
 };
 Object.assign(sfx, {
+  slap: () => { noise(.07, 3200, .7); noise(.16, 900, .45); tone(420, 130, .12, 'sine', .3); },
   count: () => tone(520, 520, .12, 'square', .07), ring: () => { tone(880, 1320, .15, 'triangle', .2); tone(1320, 1760, .2, 'triangle', .15, .08); }, tag: () => { tone(300, 900, .12, 'square', .1); noise(.1, 1500, .3); },
   bell: () => [196, 392, 523, 784].forEach((f, i) => tone(f, f * .995, 3.2 - i * .5, 'sine', .22 / (i + 1))), boom: () => { noise(.6, 300, .8); tone(120, 30, .5, 'sine', .5); }, boing: () => { tone(160, 420, .18, 'sine', .3); tone(420, 260, .2, 'sine', .15, .16); },
   banana: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, f, .16, 'triangle', .18, i * .06)), no: () => tone(200, 140, .2, 'square', .07), chat: () => { for (let i = 0; i < 4; i++) tone(380 + Math.random() * 250, 420 + Math.random() * 200, .07, 'triangle', .09, i * .09); },

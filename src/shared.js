@@ -57,6 +57,8 @@ export const FISH = [
 
 // the Big Lap: all the way around the far lands
 export const LAP = [[0, 62], [-3, 79], [14, 86], [21, 72], [30, 62], [50, 64], [60, 57], [57, 42], [44, 22], [41, -4], [38, -30], [36, -50], [50, -72], [62, -74], [46, -76], [27, -78], [14, -95], [-9, -99], [-26, -90], [-36, -72], [-38, -48], [-44, -26], [-44, 2], [-40, 26], [-28, 50], [-10, 65], [0, 46]];
+// the fish somebody is holding to slap with: its place in the list, or -1
+export const goodHold = n => Number.isInteger(n) && n >= 0 && n < FISH.length ? n : -1;
 export const RINGS = [[0, 36], [-14, 26], [-27, 21], [-34, 9], [-33, -8], [-29, -24], [-20, -38], [-11, -45.5], [4, -45.5], [17, -43], [22, -28], [28, -12], [33, 3], [28, 20], [13, 28], [0, 32], [0, 46]];
 
 // Chest badges. owner: only with the owner key. given: the owner hands them out and the server keeps the list. earned: your own game counts them.

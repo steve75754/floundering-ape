@@ -12,7 +12,7 @@ import { badge, mayWear, earned, SECRETS } from './shared.js';
 import { Net } from './net.js';
 import { Friends } from './friends.js';
 import { UPPER, FORE, joint, bend } from './arms.js';
-import { Splash, Hat } from './shove.js';
+import { Splash, Hat, HeldFish, SLAP } from './shove.js';
 import { sfx, wake, ambient, volume } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
 const V = THREE.Vector3, $ = id => document.getElementById(id);
@@ -57,7 +57,7 @@ function drawInfo() {
 }
 let buttons, museum;
 const sign = plate(184, 150, 2.1, 7, [158, 146, 122]); sign.position.set(world.board.x, world.board.y + 1.5, world.board.z); sign.rotation.y = .5; scene.add(sign);
-sign.write([['HOW TO PLAY', 8, 2], ['PUSH THE GROUND: MOVE', 34], ['GRIP: HOLD ON', 49], ['TRIGGER + SWING: CAST', 64], ['BITE: PULL THE ROD UP', 79], ['HOLD TRIGGER: REEL', 94], ['BIG FISH: HOLD ON TIGHT', 109], ['A: ROD   B: STOP GAME', 124], ['LEFT PALM UP: BAG', 139]]);
+sign.write([['HOW TO PLAY', 8, 2], ['PUSH THE GROUND: MOVE', 34], ['GRIP: HOLD ON', 49], ['TRIGGER + SWING: CAST', 64], ['BITE: PULL THE ROD UP', 79], ['HOLD TRIGGER: REEL', 94], ['BIG FISH: HOLD ON TIGHT', 109], ['A: ROD  X: FISH  B: STOP', 124], ['LEFT PALM UP: BAG', 139]]);
 
 const rules = plate(212, 172, 2.9, 8, [158, 146, 122]); { const r = world.rules; rules.position.set(r.x, r.y, r.z); rules.rotation.y = r.turn; scene.add(rules); }
 rules.write([['CODE OF CONDUCT', 7, 2, '#6a2418'], ...ruleLines().map((t, i) => [t, 28 + i * 11])]);
@@ -172,7 +172,7 @@ const TALK = {
   pebble: [0x6f7a5a, 'wizard', 'Explorer', ['Four marks in the temple. One right order.', 'The dead know the order. Look behind them.', 'There is a room with no door.']],
   coco: [0x9a7048, 'straw', 'Castaway', ['I buried it. Then I forgot where.', 'X marks something. Hit it hard, three times.', 'No, I do not want to be rescued.']],
 };
-const folk = world.places.folk.map(f => { const [fur, hat, name, lines] = TALK[f.who], m = makeMonkey({ fur, hat, lite: true }); m.scale.setScalar(1.05); m.position.set(f.x, f.y, f.z); m.rotation.y = f.yaw; scene.add(m); return { m, name, lines, yaw: f.yaw, i: 0, t: 0 }; });
+const folk = world.places.folk.map(f => { const [fur, hat, name, lines] = TALK[f.who], m = makeMonkey({ fur, hat, lite: true }); m.scale.setScalar(1.05); m.position.set(f.x, f.y, f.z); m.rotation.y = f.yaw; scene.add(m); return { m, name, lines, y: f.y, ow: 0, yaw: f.yaw, i: 0, t: 0 }; });
 const bubble = panel(700, 140, 1); bubble.material.depthTest = false; bubble.renderOrder = 8; bubble.visible = false; scene.add(bubble); let talker = null;
 
 // ---------- golden bananas ----------
@@ -194,17 +194,24 @@ function recolor() { const c = furHex(save.fur); for (const m of [...hands, ...a
 const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed = 1; if (what === 'badge') pinUp(); if (what === 'set') volume(save.set.volume); });
 
 // ---------- playing together ----------
-const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
+const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge, hold: slapper ? slapper.kind : -1 }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
+// X takes the last fish out of your bag, to slap friends with. It goes back in the bag afterwards.
+let slapper = null, slapT = 0;
+function slapAway() { if (!slapper) return; slapper.root.removeFromParent(); slapper.root.traverse(m => m.geometry?.dispose()); slapper = null; lookT = 1; }
+function slapOut() {
+  if (slapper) { slapAway(); return say('Fish back in the bag', 1.5); } const f = save.bag.at(-1), kind = f ? FISH.findIndex(k => k.name === f.name) : -1; if (kind < 0) { sfx.no(); return say('Catch a fish first. Then you can slap with it'); }
+  const len = SLAP(FISH[kind]); slapper = new HeldFish(makeFish({ ...FISH[kind], len }), len); slapper.kind = kind; slapper.name = f.name; scene.add(slapper.root); rodOut = false; fishing.reset(); lookT = 1; sfx.plop(); say(`${f.name} ready! Swing it at somebody`, 3);
+}
 const splash = new Splash(merge([paint('wet', new THREE.BoxGeometry(1, 1, 1), 0xb9d3d6, null, { fade: 0 })]).children[0]); scene.add(splash.mesh);
 const spots = { water: waterAt, solid: p => { focus(p); const d = query(p); focus(player.head); return d; } }, splashAt = (p, big) => { splash.make(p, big); if (p.distanceTo(player.head) < 20) sfx.splash(); };
-let myHat = null, shoved = 0, sorry = 0, shover = '', lastFall = 0; const SORRY = 15;
-const friends = new Friends(scene, { hat: makeHat, world: spots, splash: splashAt, hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, floor: p => { focus(p); const y = player.floor(p); focus(player.head); return y; }, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
+let myHat = null, shoved = 0, sorry = 0, shover = '', slapped = null, lastFall = 0; const SORRY = 15;
+const friends = new Friends(scene, { hat: makeHat, world: spots, splash: splashAt, hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), fish: makeFish, rod: makeRod, bobber: makeBob, panel, floor: p => { focus(p); const y = player.floor(p); focus(player.head); return y; }, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
 const ownerKey = () => { try { return localStorage.getItem('ape-owner') || undefined; } catch {} };
 const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey(), vr: xr() }; }, on: (e, m) => {
   const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40] };
   if (e === 'in') { modes.stop(true); pc.code = ''; pc.view = null; say(m.badKey ? 'In the room. The owner key is wrong' : `You are in room ${net.code}`, 4); sfx.win(); if (net.made) net.act('night', { on: save.night }); else if (m.night !== save.night) setNight(m.night); net.made = false; save.owner = net.owner; if (net.given?.includes('first') && !save.given.includes('first')) { say('You got the FIRST CAST badge for playing early! Put it on at the computer', 7); sfx.win(); } gotBadges(); }
   if (e === 'given') { gotBadges(); for (const b of m.fresh) { say(`The owner gave you the ${badge(b).name} badge`, 6); sfx.win(); } }
-  if (e === 'came') { friends.add(m); if (!quiet) { say(`${nameText(m.name)} is here`); sfx.tap(.5); } } if (e === 'changed') friends.add(m); if (e === 'gone') { friends.remove(m); if (!quiet) say(`${nameText(m.name)} left`); }
+  if (e === 'came') { friends.add(m); if (!quiet) { say(`${nameText(m.name)} is here`); sfx.tap(.5); } } if (e === 'changed') { const o = friends.all.get(m.n)?.p, l = p => p && [p.name, p.fur, p.hat, p.rod, p.badge].join(); if (l(o) === l(m)) friends.hold(m); else friends.add(m); } if (e === 'gone') { friends.remove(m); if (!quiet) say(`${nameText(m.name)} left`); }
   if (e === 'left') { friends.clear(); pc.view = null; pc.note = m || ''; say(m || 'You left the room', 4); } if (e === 'say') say(m);
   if (e === 'fish' && !save.blocks.includes(m.p.tag) && !muted.has(m.p.tag)) say(`${nameText(m.p.name)} caught a ${m.name}, ${m.kg.toFixed(1)} kg`);
   if (e === 'night' && m !== save.night) { ring = 2.5; sfx.bell(); setNight(m); store(); }
@@ -225,10 +232,10 @@ if (net.ready) pc.online = (what, d) => {
 function together(dt, look) {
   if (!net.inside) return; const H = player.head;
   if (playing && (poseT += dt) > .08) { poseT = 0; const B = fishing.state !== 'idle' ? bob.position : tmp.set(0, 0, 0), flags = (hands[0].visible ? 1 : 0) + (hands[1].visible ? 2 : 0) + (rod.visible ? 4 : 0) + (rod.visible && fishing.state !== 'idle' ? 8 : 0), L = hands.map((h, i) => h.visible ? h.position : arms[i].position); net.pose([H.x, H.y, H.z, Math.atan2(look.x, look.z), pitch, L[0].x, L[0].y, L[0].z, L[1].x, L[1].y, L[1].z, ...hands[0].quaternion.toArray(), ...hands[1].quaternion.toArray(), flags, B.x, B.y, B.z].map(v => Math.round(v * 1000) / 1000)); }
-  if ((lookT += dt) > 1) { lookT = 0; const l = JSON.stringify(looks()); if (l !== sentLooks) { sentLooks = l; net.act('look', looks()); } }
+  if ((lookT += dt) > 1) { lookT = .5; const l = JSON.stringify(looks()); if (l !== sentLooks) { sentLooks = l; net.act('look', looks()); } }
   friends.update(dt, H, p => save.blocks.includes(p.tag), net.game?.on ? net.game.it : 0);
-  friends.knock(player.hands);
-  if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { pushT = 1; shoved = 3; shover = nameText(friends.by.name); myHat?.fly(H, d); player.vel.addScaledVector(d, xr() ? 3.6 : 5); player.vel.y += 2.2; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
+  const got = friends.knock(player.hands, slapper); if (got) { sfx.slap(); buzz(1, 1, 150); say(`SLAP! You got ${nameText(got.p.name)}`, 2); }
+  if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { const F = friends.fish, K = F ? F.power * 1.2 : 1; pushT = F ? 2 : 1; shoved = 3; slapped = F ? FISH[friends.by.hold]?.name : null; if (F) { sfx.slap(); say(`${nameText(friends.by.name)} slapped you with ${/^The/.test(slapped) ? '' : /^[AEIOU]/.test(slapped) ? 'an ' : 'a '}${slapped}!`, 3); } shover = nameText(friends.by.name); myHat?.fly(H, d); player.vel.addScaledVector(d, (xr() ? 3.6 : 5) * K); player.vel.y += 2.2 * K; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
 }
 const pcScreen = panel(PW, PH, PCW); pcScreen.position.set(PC.x, PC.y, PC.z); pcScreen.rotation.y = PC.yaw; scene.add(pcScreen);
 const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.235, .17, .14), 0xb39a7c)]), l = panel(216, 150, .222); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - (TABS.length - 1) / 2) * 1.5 / TABS.length, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
@@ -317,7 +324,7 @@ function life(now, dt, look, side) {
   // poke buttons with either hand
   for (const b of buttons) { if (b.cool > 0) b.cool--; if (!xr() || !b.visible) continue; const c = Math.cos(b.rotation.y), s = Math.sin(b.rotation.y), n = hs.some(h => { const x = h.x - b.position.x, y = h.y - b.position.y, z = h.z - b.position.z; return Math.abs(x * c - z * s) < b.hw && Math.abs(y) < b.hh && Math.abs(x * s + z * c) < .15; }); if (n && !b.near && !(b.cool > 0) && !player.flight) { b.press(); buzz(0, .5, 40); buzz(1, .5, 40); } b.near = n; b.scale.setScalar(n ? .94 : 1); }
   // villagers turn to you and chat
-  let t = null; for (const f of folk) { if (!f.m.visible) continue; const d = H.distanceTo(f.m.position); let y = f.yaw; if (d < 6) { y = Math.atan2(H.x - f.m.position.x, H.z - f.m.position.z); if (d < 3.6 && (!t || d < H.distanceTo(t.m.position))) t = f; } f.m.rotation.y += Math.atan2(Math.sin(y - f.m.rotation.y), Math.cos(y - f.m.rotation.y)) * Math.min(1, dt * 4); f.m.rotation.z = Math.sin(now * .002 + f.yaw) * .03; }
+  let t = null; for (const f of folk) { if (!f.m.visible) continue; if (f.ow > 0) { f.ow -= dt; f.m.rotation.y += dt * 16 * f.ow; f.m.position.y = f.y + Math.max(0, Math.sin((1.2 - f.ow) * 2.6)) * .5; if (f.ow <= 0) f.m.position.y = f.y; continue; } if (slapper && slapT <= 0 && slapper.hits(tmp.copy(f.m.position).setY(f.m.position.y + .9))) { slapT = 1; f.ow = 1.2; sfx.slap(); buzz(1, 1, 150); say(['HEY!', 'OW! That is a fish!', 'Rude!', 'I am working here!'][Math.random() * 4 | 0], 2); continue; } const d = H.distanceTo(f.m.position); let y = f.yaw; if (d < 6) { y = Math.atan2(H.x - f.m.position.x, H.z - f.m.position.z); if (d < 3.6 && (!t || d < H.distanceTo(t.m.position))) t = f; } f.m.rotation.y += Math.atan2(Math.sin(y - f.m.rotation.y), Math.cos(y - f.m.rotation.y)) * Math.min(1, dt * 4); f.m.rotation.z = Math.sin(now * .002 + f.yaw) * .03; }
   if (t !== talker || (t && (t.t -= dt) < 0)) { if (t) { if (t !== talker) sfx.chat(); t.t = 6; const s = t.lines[t.i++ % t.lines.length]; bubble.draw((x, w, h) => { dark(x, w, h); blocky(x, t.name, w / 2, 14, 3, '#e0c060'); const l = wrap(s, 37); l.forEach((q, i) => blocky(x, q, w / 2, (l.length > 1 ? 60 : 76) + i * 36, 3, '#e6e0d0')); }); } talker = t; }
   // the sign floats between you and them, upright, square to your view, and never past the edge of it
   const yawL = Math.atan2(-look.x, -look.z); let off = 0; if (talker) { off = Math.atan2(H.x - talker.m.position.x, H.z - talker.m.position.z) - yawL; off = Math.atan2(Math.sin(off), Math.cos(off)); }
@@ -349,7 +356,7 @@ const player = new Mover(); player.pos.set(0, .6, 22.5);
 const xr = () => renderer.xr.isPresenting;
 const keys = {}; let pitch = -.08, mouse = false, charge = 0, deskTouch = false;
 const pads = [null, null]; const buzz = (i, v, ms) => { try { pads[i]?.hapticActuators?.[0]?.pulse(v, ms); } catch {} };
-addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyF') interact(); if (e.code === 'KeyQ') stopGame(); });
+addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyF') interact(); if (e.code === 'KeyQ') stopGame(); if (e.code === 'KeyX' && playing) slapOut(); });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse = false; });
 const touch = matchMedia('(pointer: coarse)').matches, stick = { x: 0, z: 0 }; document.body.classList.toggle('touch', touch);
 const cv = renderer.domElement;
@@ -406,7 +413,7 @@ function frame(now, xf) {
   const raw = now - prevT, dt = Math.min(.033, Math.max(.001, raw / 1000)); prevT = now;
   // if frames come late for a few seconds, draw less
   if (playing && raw < 250) { slow = Math.max(0, slow + (raw > (xr() ? 16 : 24) ? 1 : -.5)); if (slow > 150) { slow = 0; if (!xr() && ratio > 1) renderer.setPixelRatio(ratio = Math.max(1, ratio - .5)); else world.simpler(); } } world.animate(dt);
-  let spin = false, trig = false, grips = [false, false], local = [null, null], turn = 0, A = false, B = false;
+  let spin = false, trig = false, grips = [false, false], local = [null, null], turn = 0, A = false, B = false, X = false;
   if (xf && xr()) {
     const ref = renderer.xr.getReferenceSpace(), vp = xf.getViewerPose(ref);
     if (vp) { headL.copy(vp.transform.position); headQ.copy(vp.transform.orientation); }
@@ -415,15 +422,16 @@ function frame(now, xf) {
       pads[i] = src.gamepad; const gp = src.gripSpace && xf.getPose(src.gripSpace, ref), ap = xf.getPose(src.targetRaySpace, ref), b = src.gamepad.buttons;
       if (gp && ap) { handL[i].copy(gp.transform.position); handQ[i].copy(ap.transform.orientation); local[i] = handL[i]; }
       grips[i] = b[1]?.value > .5;
+      if (!i) X = !!b[4]?.pressed;
       if (i) { trig = b[0]?.value > .5; A = !!b[4]?.pressed; B = !!b[5]?.pressed; turn = src.gamepad.axes[2] || 0; }
     }
     const how = save.set.turn, D = Math.PI / 180; spin = how === 'smooth' && Math.abs(turn) > .2; if (player.headLocal) { if (how === 'snap' && Math.abs(turn) > .7 && !was.turn) player.turn(-Math.sign(turn) * snapAngle(save.set) * D); else if (spin) player.turn(-turn * smoothSpeed(save.set) * D * dt); }
     was.turn = Math.abs(turn) > .4;
-    if (A && !was.a) { rodOut = !rodOut; if (!rodOut) fishing.reset(); } was.a = A; if (B && !was.b) stopGame(); was.b = B;
+    if (A && !was.a) { rodOut = !rodOut; if (!rodOut) fishing.reset(); else slapAway(); } was.a = A; if (X && !was.x) slapOut(); was.x = X; if (B && !was.b) stopGame(); was.b = B;
     if (rodOut) grips[1] = false;    // that hand is busy with the rod
     player.deskHold = false; focus(player.head); player.update(dt, headL, local, grips);
   } else if (!xr()) {
-    headL.set(0, 1.2, 0); trig = mouse && playing; rodOut = true;
+    headL.set(0, 1.2, 0); trig = mouse && playing; rodOut = !slapper;
     tmp.set((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), 0, (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)).normalize().add(tmp2.set(stick.x, 0, stick.z)).applyAxisAngle(UP, player.yaw);
     if (touch && playing && !pcTold && pcScreen.visible && player.head.distanceTo(pcScreen.position) < 5) { pcTold = true; say('Tap the computer to use it', 5); }
     if (pcUse) pcHold();
@@ -449,6 +457,8 @@ function frame(now, xf) {
     tmp.copy(player.head).addScaledVector(side, k * .17); tmp.y -= .26; bend(arms[i], tmp, m.position, side.clone().multiplyScalar(k), flat.clone().negate());
     if (h.tap > .05) { sfx.tap(h.tap); buzz(i, .2 + h.tap * .5, 30); }
   });
+  if (slapper) { // gone once the fish is sold or given away
+    if (!save.bag.some(f => f.name === slapper.name)) slapAway(); else { slapper.update(dt, hands[1].position, hands[1].quaternion, hands[1].visible && playing); slapT -= dt; if (player.flight) slapper.v.set(0, 0, 0); } }
   body.position.copy(player.head); body.rotation.y = Math.atan2(-flat.x, -flat.z);
 
   // rod and line
@@ -501,7 +511,7 @@ function frame(now, xf) {
   if (player.swimming !== wet) {
     wet = player.swimming; const w = wet ? waterAt(player.head) : null; if (w !== null && (shoved > 0 || lastFall > 2.5)) splashAt(player.head.clone().setY(w), shoved > 0 ? 1 : .5); else sfx.splash();
     // a few coins to say sorry, at most once a minute so nobody gets rich from it
-    if (wet && shoved > 0) { if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} shoved you in! Have ${SORRY} fish bits`, 4); sfx.win(); } else say(`${shover} shoved you in!`, 3); shoved = 0; }
+    if (wet && shoved > 0) { if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} ${slapped ? 'slapped' : 'shoved'} you in! Have ${SORRY} fish bits`, 4); sfx.win(); } else say(`${shover} ${slapped ? 'slapped' : 'shoved'} you in!`, 3); shoved = 0; }
   }
 
   // messages
@@ -515,4 +525,4 @@ function frame(now, xf) {
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { hgt: ground, splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { hgt: ground, splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, slapOut, get slapper() { return slapper; }, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };

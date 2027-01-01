@@ -1,7 +1,7 @@
 // The room server. Each private room is one Room. The Desk keeps bans, given badges and recent reports for the owner.
 // Nothing personal is kept: a player is a random number made by their browser, and only a scrambled copy of it is stored.
 import { DurableObject } from 'cloudflare:workers';
-import { KEYS, CODE, FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, mayWear } from '../src/shared.js';
+import { KEYS, CODE, FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, goodHold, mayWear } from '../src/shared.js';
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
@@ -45,7 +45,7 @@ export class Room extends DurableObject {
   hidden(a, b) { return a.blocks.includes(b.tag) || b.blocks.includes(a.tag); }
   tell(m, from) { const s = JSON.stringify(m); for (const p of this.here()) if (!from || (p.tag !== from.tag && !this.hidden(p, from))) this.send(p.ws, s); }
   // the owner also sees who was given what
-  card(p, to) { return { n: p.n, tag: p.tag, name: p.name, fur: p.fur, hat: p.hat, rod: p.rod, badge: p.badge, ...(to.owner ? { given: p.given } : {}) }; }
+  card(p, to) { return { n: p.n, tag: p.tag, name: p.name, fur: p.fur, hat: p.hat, rod: p.rod, badge: p.badge, hold: p.hold ?? -1, ...(to.owner ? { given: p.given } : {}) }; }
   // somebody you blocked stays on your list, so you can unblock them. Somebody who blocked you looks like they left.
   show(to, p) { this.send(to.ws, p.blocks.includes(to.tag) ? { t: 'bye', n: p.n } : { t: 'add', p: this.card(p, to) }); }
   end(ws, why) { const p = ws.deserializeAttachment() || {}; this.send(ws, { t: 'no', why }); this.leave(ws); ws.serializeAttachment({ ...p, gone: true }); try { ws.close(4000, why); } catch {} }
@@ -90,7 +90,7 @@ export class Room extends DurableObject {
   // somebody's badges changed: tell them, and show everybody
   async given(tag) { const l = await this.desk().badges(tag), q = this.here().find(q => q.tag === tag); if (!q) return; const { ws, ...p } = q; p.given = l; if (!mayWear(p.badge, p.owner, l)) p.badge = 'none'; this.keep(ws, p); this.send(ws, { t: 'given', given: l }); for (const o of this.here()) if (o.tag !== tag) this.show(o, { ws, ...p }); }
   desk() { return this.env.DESK.get(this.env.DESK.idFromName('desk')); }
-  looks(p, m) { if (!goodName(m.name) || !goodFur(m.fur)) return false; p.name = m.name; p.fur = m.fur.map(v => +v.toFixed(3)); p.hat = HATS.includes(m.hat) ? m.hat : 'none'; p.rod = [0, 1, 2, 3, 4].includes(m.rod) ? m.rod : 0; p.badge = mayWear(m.badge, !!p.owner, p.given || []) ? m.badge : 'none'; return true; }
+  looks(p, m) { if (!goodName(m.name) || !goodFur(m.fur)) return false; p.name = m.name; p.fur = m.fur.map(v => +v.toFixed(3)); p.hat = HATS.includes(m.hat) ? m.hat : 'none'; p.rod = [0, 1, 2, 3, 4].includes(m.rod) ? m.rod : 0; p.hold = goodHold(m.hold); p.badge = mayWear(m.badge, !!p.owner, p.given || []) ? m.badge : 'none'; return true; }
   async hello(ws, p, m) {
     if (typeof m.id !== 'string' || !/^[0-9a-f]{32}$/.test(m.id) || !this.looks(p, m)) return this.end(ws, 'BAD MESSAGE');
     const tag = (await hash(m.id)).slice(0, 16); let owner = false;

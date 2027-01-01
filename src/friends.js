@@ -1,10 +1,10 @@
 // Draws the other players in your room: their monkey, hands, rod and name.
 import * as THREE from 'three';
-import { nameText } from './shared.js';
+import { nameText, FISH } from './shared.js';
 import { fit } from './retro.js';
 import { badgeMesh } from './badges.js';
 import { bend } from './arms.js';
-import { Hat, shoves } from './shove.js';
+import { Hat, HeldFish, SLAP, shoves } from './shove.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0), a = new V(), b = new V(), c = new V(), tilt = new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), .45), q = new THREE.Quaternion();
 
 export class Friends {
@@ -13,8 +13,10 @@ export class Friends {
   add(p) {
     this.remove(p); const P = this.parts, hands = [P.hand(0), P.hand(1)], arms = [P.arm(), P.arm()], body = P.body(p.hat), bare = p.hat === 'none' ? null : P.body('none'), hat = bare && new Hat(P.hat(p.hat), P.world), rod = P.rod(p.rod), bob = P.bobber(), tag = P.panel(512, 64, .9), root = new THREE.Group();
     for (const m of [...hands, ...arms, body, ...(bare ? [bare] : [])]) P.dye(m, p.fur); const pin = badgeMesh(p.badge); if (pin) { body.add(pin); bare?.add(badgeMesh(p.badge)); } if (bare) bare.visible = false; const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0xffffff })); line.frustumCulled = false;
-    root.add(...hands, ...arms, body, rod, bob, line, tag); if (bare) root.add(bare, hat.root); root.visible = false; this.scene.add(root); this.all.set(p.n, { p, root, hands, arms, body, bare, hat, shoved: 0, rod, bob, line, tag, now: null, text: '', speed: [new V(), new V()] });
+    root.add(...hands, ...arms, body, rod, bob, line, tag); if (bare) root.add(bare, hat.root); root.visible = false; this.scene.add(root); this.all.set(p.n, { p, root, hands, arms, body, bare, hat, shoved: 0, rod, bob, line, tag, now: null, text: '', speed: [new V(), new V()] }); this.hold(p);
   }
+  // somebody took out a fish, or put it away
+  hold(p) { const f = this.all.get(p.n); if (!f) return; f.p = p; if (f.held === (p.hold ?? -1)) return; f.held = p.hold ?? -1; if (f.slap) { f.slap.root.removeFromParent(); f.slap.root.traverse(m => m.geometry?.dispose()); f.slap = null; } const k = FISH[f.held]; if (k) { f.slap = new HeldFish(this.parts.fish({ ...k, len: SLAP(k) }), SLAP(k)); f.slap.root.visible = false; f.root.add(f.slap.root); } }
   remove(p) { const f = this.all.get(p.n); if (!f) return; f.root.removeFromParent(); f.root.traverse(m => { if (!m.material?.alphaTest) m.geometry?.dispose(); if (m.material?.map && m === f.tag) { m.material.map.dispose(); m.material.dispose(); } }); this.all.delete(p.n); }
   clear() { for (const f of [...this.all.values()]) this.remove(f.p); }
   // hide(p): should this player be invisible to you? it: number of the player who is it
@@ -30,6 +32,7 @@ export class Friends {
         f.speed[i].set(h.position.x - old[i][0], h.position.y - old[i][1], h.position.z - old[i][2]).divideScalar(Math.max(dt, .004)); if (k === 1) f.speed[i].set(0, 0, 0);
         const s = i ? 1 : -1; a.set(d[0] + sx * s * .17, d[1] - .26, d[2] + sz * s * .17); bend(f.arms[i], a, h.position, b.set(sx * s, 0, sz * s), c.set(-Math.sin(d[3]), 0, -Math.cos(d[3])));
       });
+      f.slap?.update(dt, f.hands[1].position, f.hands[1].quaternion, f.hands[1].visible); if (k === 1) f.slap?.v.set(0, 0, 0);
       f.rod.visible = f.bob.visible = f.line.visible = !!(flags & 4); if (f.rod.visible) { f.rod.position.copy(f.hands[1].position); f.rod.quaternion.copy(f.hands[1].quaternion).multiply(tilt); a.set(0, 0, -1.5).applyQuaternion(f.rod.quaternion).add(f.rod.position); if (flags & 8) f.bob.position.set(d[20], d[21], d[22]); else { f.bob.position.copy(a); f.bob.position.y -= .35; } const l = f.line.geometry.attributes.position; l.setXYZ(0, a.x, a.y, a.z); l.setXYZ(1, f.bob.position.x, f.bob.position.y, f.bob.position.z); l.needsUpdate = true; }
       const text = (it === f.p.n ? 'IT: ' : '') + nameText(f.p.name); if (text !== f.text) { f.text = text; f.tag.draw((x, w, h) => { const W = Math.min(w, text.length * 24 + 20); x.fillStyle = it === f.p.n ? '#7a2c20' : '#26231d'; x.fillRect((w - W) / 2, 8, W, 48); fit(x, text, w / 2, 32, w - 20, 4, '#e6e0d0'); }); }
       f.tag.position.set(d[0], d[1] + (f.p.hat === 'wizard' || f.p.hat === 'party' ? .85 : .55), d[2]); f.tag.visible = f.tag.position.distanceTo(eye) < 30; f.tag.lookAt(eye);
@@ -41,12 +44,18 @@ export class Friends {
     if (inside && f.inside === false && (f.shoved > 0 || f.drop > 2.5)) this.parts.splash(a.setY(w), f.shoved > 0 ? 1 : .5); f.inside = inside;
   }
   // knocks off the hat of everybody who gets shoved. mine: your own hands, [{ last, speed }]
-  knock(mine) {
+  // Your own fish comes second. Gives back the friend you slapped, if any.
+  knock(mine, fish) {
+    let got = null;
     for (const f of this.all.values()) if (f.root.visible && f.now && f.shoved < 1.5) { a.set(f.now[0], f.now[1], f.now[2]); let v = null;
       for (const h of mine) if (h.last && shoves(h.last, h.speed, a)) v = h.speed;
       for (const o of this.all.values()) if (o !== f && o.root.visible) o.hands.forEach((h, i) => { if (h.visible && shoves(h.position, o.speed[i], a)) v = o.speed[i]; });
+      if (fish?.hits(a)) { if (f.shoved < 1) got = f; v = fish.v; }
+      for (const o of this.all.values()) if (o !== f && o.root.visible && o.slap?.hits(a)) v = o.slap.v;
       if (v) { f.shoved = 3; f.hat?.fly(a, b.set(v.x, 0, v.z).normalize()); } }
+    return got;
   }
   // is somebody pushing you? Gives the direction, or null, and `by` is who. Rule 7.
-  push(head) { for (const f of this.all.values()) if (f.root.visible) for (let i = 0; i < 2; i++) { const s = f.speed[i], h = f.hands[i]; if (h.visible && shoves(h.position, s, head)) { this.by = f.p; return a.set(s.x, 0, s.z).normalize().clone(); } } return null; }
+  push(head) { this.fish = null; for (const f of this.all.values()) if (f.root.visible && f.slap?.hits(head)) { this.by = f.p; this.fish = f.slap; return a.set(f.slap.v.x, 0, f.slap.v.z).normalize().clone(); }
+    for (const f of this.all.values()) if (f.root.visible) for (let i = 0; i < 2; i++) { const s = f.speed[i], h = f.hands[i]; if (h.visible && shoves(h.position, s, head)) { this.by = f.p; return a.set(s.x, 0, s.z).normalize().clone(); } } return null; }
 }
