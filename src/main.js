@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Mover, ground, query, hit, focus } from './physics.js';
+import { Mover, ground, query, hit, focus, waterAt } from './physics.js';
 import { Fishing, FISH, RODS, pick, lair, moveLair, perks } from './fishing.js';
 import { Modes, RINGS, MEDALS } from './modes.js';
-import { buildWorld, makeFrog, makeFish, makeMonkey, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
+import { buildWorld, makeFrog, makeFish, makeMonkey, makeHat, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
 import { S, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
 import { ruleLines, wrap } from './rules.js';
 import { blocky, boards, fit as fitText } from './retro.js';
@@ -12,6 +12,7 @@ import { badge, mayWear, earned } from './shared.js';
 import { Net } from './net.js';
 import { Friends } from './friends.js';
 import { UPPER, FORE, joint, bend } from './arms.js';
+import { Splash, Hat } from './shove.js';
 import { sfx, wake, ambient, volume } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
 const V = THREE.Vector3, $ = id => document.getElementById(id);
@@ -189,7 +190,10 @@ const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed 
 
 // ---------- playing together ----------
 const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
-const friends = new Friends(scene, { hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, floor: p => { focus(p); const y = player.floor(p); focus(player.head); return y; }, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
+const splash = new Splash(merge([paint('wet', new THREE.BoxGeometry(1, 1, 1), 0xb9d3d6, null, { fade: 0 })]).children[0]); scene.add(splash.mesh);
+const spots = { water: waterAt, solid: p => { focus(p); const d = query(p); focus(player.head); return d; } }, splashAt = (p, big) => { splash.make(p, big); if (p.distanceTo(player.head) < 20) sfx.splash(); };
+let myHat = null, shoved = 0, sorry = 0, shover = '', lastFall = 0; const SORRY = 15;
+const friends = new Friends(scene, { hat: makeHat, world: spots, splash: splashAt, hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, floor: p => { focus(p); const y = player.floor(p); focus(player.head); return y; }, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
 const ownerKey = () => { try { return localStorage.getItem('ape-owner') || undefined; } catch {} };
 const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey(), vr: xr() }; }, on: (e, m) => {
   const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40] };
@@ -218,7 +222,8 @@ function together(dt, look) {
   if (playing && (poseT += dt) > .08) { poseT = 0; const B = fishing.state !== 'idle' ? bob.position : tmp.set(0, 0, 0), flags = (hands[0].visible ? 1 : 0) + (hands[1].visible ? 2 : 0) + (rod.visible ? 4 : 0) + (rod.visible && fishing.state !== 'idle' ? 8 : 0), L = hands.map((h, i) => h.visible ? h.position : arms[i].position); net.pose([H.x, H.y, H.z, Math.atan2(look.x, look.z), pitch, L[0].x, L[0].y, L[0].z, L[1].x, L[1].y, L[1].z, ...hands[0].quaternion.toArray(), ...hands[1].quaternion.toArray(), flags, B.x, B.y, B.z].map(v => Math.round(v * 1000) / 1000)); }
   if ((lookT += dt) > 1) { lookT = 0; const l = JSON.stringify(looks()); if (l !== sentLooks) { sentLooks = l; net.act('look', looks()); } }
   friends.update(dt, H, p => save.blocks.includes(p.tag), net.game?.on ? net.game.it : 0);
-  if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { pushT = 1; player.vel.addScaledVector(d, xr() ? 3.6 : 5); player.vel.y += 2.2; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
+  friends.knock(player.hands);
+  if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { pushT = 1; shoved = 3; shover = nameText(friends.by.name); myHat?.fly(H, d); player.vel.addScaledVector(d, xr() ? 3.6 : 5); player.vel.y += 2.2; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
 }
 const pcScreen = panel(PW, PH, PCW); pcScreen.position.set(PC.x, PC.y, PC.z); pcScreen.rotation.y = PC.yaw; scene.add(pcScreen);
 const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.235, .17, .14), 0xb39a7c)]), l = panel(216, 150, .222); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - (TABS.length - 1) / 2) * 1.5 / TABS.length, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
@@ -262,7 +267,7 @@ function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, 
 
 // ---------- the magic mirror: really a second monkey in a hidden room, copying you ----------
 let twin, twinHands = [], twinArms = []; const MIR = world.places.mirror;
-function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); pinUp(); }
+function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); pinUp(); myHat?.root.removeFromParent(); myHat = save.hat === 'none' ? null : new Hat(makeHat(save.hat), spots); if (myHat) scene.add(myHat.root); }
 let pins = []; function pinUp() { pins.forEach(p => p.removeFromParent()); pins = [twin, doll].map(m => { const p = badgeMesh(save.badge); if (p) m.add(p); return p; }).filter(Boolean); }
 
 // ---------- game modes ----------
@@ -468,7 +473,12 @@ function frame(now, xf) {
   });
   life(now, dt, look, side); together(dt, look); runComputer(dt, now); comfort(dt, spin);
   world.keeper.rotation.z = Math.sin(now * .002) * .04;
-  if (player.swimming !== wet) { wet = player.swimming; sfx.splash(); }
+  shoved -= dt; sorry -= dt; splash.update(dt); myHat?.update(dt); lastFall = Math.max(-player.vel.y, lastFall - dt * 12);
+  if (player.swimming !== wet) {
+    wet = player.swimming; const w = wet ? waterAt(player.head) : null; if (w !== null && (shoved > 0 || lastFall > 2.5)) splashAt(player.head.clone().setY(w), shoved > 0 ? 1 : .5); else sfx.splash();
+    // a few coins to say sorry, at most once a minute so nobody gets rich from it
+    if (wet && shoved > 0) { if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} shoved you in! Have ${SORRY} coins`, 4); sfx.win(); } else say(`${shover} shoved you in!`, 3); shoved = 0; }
+  }
 
   // messages
   // turn your left palm towards your face to see your bag
@@ -481,4 +491,4 @@ function frame(now, xf) {
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };

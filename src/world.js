@@ -53,6 +53,7 @@ export const HATS = {
   crown: () => [paint('wet', new THREE.CylinderGeometry(.2, .18, .1, 20, 1), 0xd8ab3e, at(0, .24, 0), { fade: 0 }), ...[0, 1, 2, 3, 4, 5].map(i => paint('wet', new THREE.ConeGeometry(.045, .14, 6), 0xd8ab3e, at(Math.cos(i * 1.047) * .17, .34, Math.sin(i * 1.047) * .17), { fade: 0 })), paint('wet', S(1), 0xb0384a, at(0, .25, .2, .03), { fade: 0 })],
   none: () => [],
 };
+export const makeHat = kind => merge(HATS[kind]());
 export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, arms = true } = {}) {
   const l = [], s = (k, c, x, y, z, a, b = a, d = a) => l.push(paint(k, S(a > .1 && !lite ? 3 : a > .1 ? 2 : lite ? 1 : 2), c, at(x, y, z, a, b, d)));
   s('fur', FUR, 0, .42, 0, .24, .32, .2); s('fur', CREAM, 0, .4, .09, .17, .24, .14); s('fur', FUR, 0, .9, 0, .25, .23, .22);

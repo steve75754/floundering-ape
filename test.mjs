@@ -1,9 +1,10 @@
 // Plays the game with pretend hands, without a headset. Run: npm test
-import { Vector3 as V, Scene, Object3D } from 'three';
+import { Vector3 as V, Scene, Object3D, BoxGeometry, Mesh } from 'three';
 import assert from 'assert';
-import { Mover, ground, waterAt, query, hit } from './src/physics.js';
+import { Mover, ground, waterAt, query, hit, focus } from './src/physics.js';
 import { Fishing, FISH, RODS, LAIRS, lair, zoneOf, pick } from './src/fishing.js';
 import { buildWorld, BRANCH } from './src/world.js';
+import { Splash, Hat, shoves } from './src/shove.js';
 import { bend, joint, fore as half, UPPER, FORE, REACH } from './src/arms.js';
 let seed = 5; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // same luck every run
 buildWorld(new Scene());
@@ -75,3 +76,9 @@ for (const firm of [false, true]) { // a big one pulls, with and without holding
   for (let i = 0; i < 2000; i++) { const h = sh.clone().add(new V(Math.random() - .5, Math.random() - .6, -Math.random()).multiplyScalar(1.8)), far = h.distanceTo(sh); if (far < .1) continue; const [e, w] = at(h); miss = Math.max(miss, w.distanceTo(h), Math.abs(e.distanceTo(arm.position) - UPPER), Math.abs(e.distanceTo(w) - FORE)); if (far < REACH * .99) moved = Math.max(moved, arm.position.distanceTo(sh)); }
   ok('arms never stretch and always reach the hand', miss < .001 && moved < .001, miss);
   const angle = z => { const [e, w] = at(new V(.1, .8, z)); return sh.clone().sub(e).angleTo(w.sub(e)); }; ok('a closer hand bends the elbow more', angle(-.65) > angle(-.45) && angle(-.45) > angle(-.2)); }
+{ // a shoved hat floats, lands on the ground, and comes back. Splashes stop by themselves
+  const world = { water: waterAt, solid: p => { focus(p); return query(p); } }, go = (at, dir) => { const t = new Hat(new Object3D(), world); t.fly(at, dir); let top = 0, n = 0; while (t.rest === null && n++ < 400) { t.update(dt); top = Math.max(top, t.root.position.y); } const there = t.root.position.clone(), rest = t.rest; while (t.off && n++ < 2000) t.update(dt); return { t, top, there, rest, n }; };
+  const a = go(new V(1.5, 1.3, 13), new V(1, 0, 0)), g = go(new V(0, ground(0, 30) + .6, 30), new V(0, 0, 1));
+  ok('a shoved hat floats on the lake', a.t.wet && Math.abs(a.rest - .03) < .01 && a.top > 1.8 && !a.t.root.visible, [a.rest, a.top].join()); ok('on land it lies on the ground', !g.t.wet && Math.abs(g.there.y - ground(g.there.x, g.there.z)) < .15, g.there.toArray().join());
+  ok('only a fast hand close to you is a shove', shoves(new V(0, 1, .2), new V(0, 0, -3), new V(0, 1.2, 0)) && !shoves(new V(0, 1, .2), new V(0, 0, -1), new V(0, 1.2, 0)) && !shoves(new V(0, 1, .2), new V(0, 0, 3), new V(0, 1.2, 0)) && !shoves(new V(0, 1, 1), new V(0, 0, -3), new V(0, 1.2, 0)));
+  const sp = new Splash(new Mesh(new BoxGeometry())); sp.make(new V(), 1); const on = sp.mesh.visible; for (let i = 0; i < 200; i++) sp.update(dt); ok('a splash ends', on && !sp.mesh.visible); focus(new V(0, 1, 20)); }
