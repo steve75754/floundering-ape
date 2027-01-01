@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { nameText } from './shared.js';
 import { fit } from './retro.js';
 import { badgeMesh } from './badges.js';
-const V = THREE.Vector3, UP = new V(0, 1, 0), a = new V(), b = new V(), tilt = new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), .45), q = new THREE.Quaternion();
+import { bend } from './arms.js';
+const V = THREE.Vector3, UP = new V(0, 1, 0), a = new V(), b = new V(), c = new V(), tilt = new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), .45), q = new THREE.Quaternion();
 
 export class Friends {
   // parts: { hand(i), arm(), body(hat), rod(kind), bobber(), panel(w, h, size), dye(mesh, fur) } make the same pieces your own monkey is made of
@@ -26,7 +27,7 @@ export class Friends {
       f.hands.forEach((h, i) => {
         h.visible = f.arms[i].visible = !!(flags >> i & 1); h.position.set(d[5 + i * 3], d[6 + i * 3], d[7 + i * 3]); q.fromArray(to, 11 + i * 4); if (q.lengthSq() > .5) h.quaternion.slerp(q.normalize(), k);
         f.speed[i].set(h.position.x - old[i][0], h.position.y - old[i][1], h.position.z - old[i][2]).divideScalar(Math.max(dt, .004)); if (k === 1) f.speed[i].set(0, 0, 0);
-        const s = i ? 1 : -1; a.set(d[0] + sx * s * .17, d[1] - .26, d[2] + sz * s * .17); b.copy(h.position).sub(a); const L = b.length(); f.arms[i].position.copy(a); f.arms[i].scale.set(1, L, 1); f.arms[i].quaternion.setFromUnitVectors(UP, b.divideScalar(L || 1));
+        const s = i ? 1 : -1; a.set(d[0] + sx * s * .17, d[1] - .26, d[2] + sz * s * .17); bend(f.arms[i], a, h.position, b.set(sx * s, 0, sz * s), c.set(-Math.sin(d[3]), 0, -Math.cos(d[3])));
       });
       f.rod.visible = f.bob.visible = f.line.visible = !!(flags & 4); if (f.rod.visible) { f.rod.position.copy(f.hands[1].position); f.rod.quaternion.copy(f.hands[1].quaternion).multiply(tilt); a.set(0, 0, -1.5).applyQuaternion(f.rod.quaternion).add(f.rod.position); if (flags & 8) f.bob.position.set(d[20], d[21], d[22]); else { f.bob.position.copy(a); f.bob.position.y -= .35; } const l = f.line.geometry.attributes.position; l.setXYZ(0, a.x, a.y, a.z); l.setXYZ(1, f.bob.position.x, f.bob.position.y, f.bob.position.z); l.needsUpdate = true; }
       const text = (it === f.p.n ? 'IT: ' : '') + nameText(f.p.name); if (text !== f.text) { f.text = text; f.tag.draw((x, w, h) => { const W = Math.min(w, text.length * 24 + 20); x.fillStyle = it === f.p.n ? '#7a2c20' : '#26231d'; x.fillRect((w - W) / 2, 8, W, 48); fit(x, text, w / 2, 32, w - 20, 4, '#e6e0d0'); }); }

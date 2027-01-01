@@ -1,9 +1,10 @@
 // Plays the game with pretend hands, without a headset. Run: npm test
-import { Vector3 as V, Scene } from 'three';
+import { Vector3 as V, Scene, Object3D } from 'three';
 import assert from 'assert';
 import { Mover, ground, waterAt, query, hit } from './src/physics.js';
 import { Fishing, FISH, RODS, LAIRS, lair, zoneOf, pick } from './src/fishing.js';
 import { buildWorld, BRANCH } from './src/world.js';
+import { bend, joint, fore as half, UPPER, FORE, REACH } from './src/arms.js';
 let seed = 5; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // same luck every run
 buildWorld(new Scene());
 const dt = 1 / 72, H = new V(0, 1.5, 0), rest = () => [new V(-.25, 1.1, -.25), new V(.25, 1.1, -.25)];
@@ -66,3 +67,8 @@ for (const firm of [false, true]) { // a big one pulls, with and without holding
   ok('hanging arms do not lift you', top < a + .08 && Math.abs(eyes(m) - a) < .05, `${a.toFixed(2)} then ${top.toFixed(2)}`);
   settle(m, 60, up); top = 0; for (let i = 0; i < 40; i++) { m.update(dt, H, mix(up, down, i * dt / .1), [false, false]); top = Math.max(top, eyes(m)); }
   ok('a fast push still jumps', top > a + .4, top.toFixed(2)); }
+{ // arms have one elbow and never stretch
+  const arm = joint(new Object3D(), new Object3D()).clone(), sh = new V(0, 1, 0), out = new V(1, 0, 0), back = new V(0, 0, 1), fore = half(arm), at = h => { bend(arm, sh, h, out, back); arm.updateMatrixWorld(true); return [fore.getWorldPosition(new V()), fore.localToWorld(new V(0, FORE, 0))]; }; let miss = 0, moved = 0;
+  for (let i = 0; i < 2000; i++) { const h = sh.clone().add(new V(Math.random() - .5, Math.random() - .6, -Math.random()).multiplyScalar(1.8)), far = h.distanceTo(sh); if (far < .1) continue; const [e, w] = at(h); miss = Math.max(miss, w.distanceTo(h), Math.abs(e.distanceTo(arm.position) - UPPER), Math.abs(e.distanceTo(w) - FORE)); if (far < REACH * .99) moved = Math.max(moved, arm.position.distanceTo(sh)); }
+  ok('arms never stretch and always reach the hand', miss < .001 && moved < .001, miss);
+  const angle = z => { const [e, w] = at(new V(.1, .8, z)); return sh.clone().sub(e).angleTo(w.sub(e)); }; ok('a closer hand bends the elbow more', angle(-.65) > angle(-.45) && angle(-.45) > angle(-.2)); }

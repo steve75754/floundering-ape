@@ -11,6 +11,7 @@ import { badgeMesh, badgeNight } from './badges.js';
 import { badge, mayWear, earned } from './shared.js';
 import { Net } from './net.js';
 import { Friends } from './friends.js';
+import { UPPER, FORE, joint, bend } from './arms.js';
 import { sfx, wake, ambient, volume } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
 const V = THREE.Vector3, $ = id => document.getElementById(id);
@@ -70,7 +71,7 @@ const makeHand = i => {
   l.push(paint('skin', tube([new V(k * .035, -.005, .01), new V(k * .07, -.004, -.02), new V(k * .078, -.01, -.055)], [.018, .016, .012], 8, 3), CREAM), paint('skin', S(1), CREAM, at(k * .078, -.01, -.055, .012)));
   return merge(l);
 }, hands = [0, 1].map(i => { const m = makeHand(i); scene.add(m); return m; });
-const makeArm = () => merge([paint('fur', tube([0, .25, .5, .75, 1].map(y => new V(0, y, 0)), [.062, .06, .05, .047, .036], 14, 3), FUR, null)]), arms = [0, 1].map(() => { const m = makeArm(); scene.add(m); return m; });
+const bone = (len, r, ball) => merge([paint('fur', tube([0, .33, .66, 1].map(y => new V(0, y * len, 0)), r, 10, 2), FUR, null), paint('fur', S(2), FUR, at(0, 0, 0, ball))]), makeArm = () => joint(bone(UPPER, [.064, .062, .056, .052], .066), bone(FORE, [.052, .053, .046, .036], .055)), arms = [0, 1].map(() => { const m = makeArm(); scene.add(m); return m; });
 const body = merge([paint('fur', S(3), FUR, at(0, -.48, .1, .17, .24, .14)), paint('fur', S(3), CREAM, at(0, -.49, .03, .12, .18, .1)), tail(new V(0, -.62, .2), -1)]); scene.add(body);
 
 // ---------- rod, line, fish ----------
@@ -301,7 +302,7 @@ function life(now, dt, look, side) {
   if (on) {
     if (!twinHands.length) { twinHands = hands.map(h => { const c = h.clone(); scene.add(c); return c; }); twinArms = arms.map(h => { const c = h.clone(); scene.add(c); return c; }); }
     const flip = (from, to) => to.copy(from).addScaledVector(MIR.n, -2 * ((from.x - MIR.p.x) * MIR.n.x + (from.z - MIR.p.z) * MIR.n.z)), fl = look.clone().addScaledVector(MIR.n, -2 * look.dot(MIR.n)); flip(H, twin.position); { const y = player.floor(H), k = y === null ? 1 : Math.max(.6, Math.min(1, (H.y - y) / .93)); twin.scale.y += (k - twin.scale.y) * .15; twin.position.y -= .93 * twin.scale.y; } twin.rotation.y = Math.atan2(fl.x, fl.z);
-    hands.forEach((h, i) => { flip(h.position, twinHands[i].position); const f = tmp.set(0, 0, -1).applyQuaternion(h.quaternion).clone(); f.addScaledVector(MIR.n, -2 * f.dot(MIR.n)); twinHands[i].lookAt(tmp2.copy(twinHands[i].position).sub(f)); const sh = flip(arms[i].position, twinArms[i].position).clone(), d = twinHands[i].position.clone().sub(sh), L = d.length(); twinArms[i].scale.set(1, L, 1); twinArms[i].quaternion.setFromUnitVectors(UP, d.divideScalar(L || 1)); });
+    hands.forEach((h, i) => { flip(h.position, twinHands[i].position); const f = tmp.set(0, 0, -1).applyQuaternion(h.quaternion).clone(); f.addScaledVector(MIR.n, -2 * f.dot(MIR.n)); twinHands[i].lookAt(tmp2.copy(twinHands[i].position).sub(f)); const turn = v => v.addScaledVector(MIR.n, -2 * v.dot(MIR.n)), fw = look.clone().setY(0).normalize(); bend(twinArms[i], flip(arms[i].position, new V()), twinHands[i].position, turn(new V(-fw.z, 0, fw.x).multiplyScalar(i ? 1 : -1)), turn(fw.negate())); });
   }
   // modes
   if (playing) modes.update(dt, H, hs); botMesh.forEach((m, i) => { const b = modes.bots[i]; m.visible = !!b; if (!b) return; m.position.copy(b.pos); m.position.y -= .36; m.rotation.y += Math.atan2(Math.sin(b.yaw - m.rotation.y), Math.cos(b.yaw - m.rotation.y)) * Math.min(1, dt * 10); m.rotation.x = b.out ? 0 : Math.min(.35, b.air * 1.2); const q = b.out ? 1 + Math.sin(now * .01 + i) * .06 : 1 + Math.min(.15, b.air * .4); m.scale.set(.85, .85 * q, .85); });
@@ -415,7 +416,7 @@ function frame(now, xf) {
     const m = hands[i], k = i ? 1 : -1; m.visible = arms[i].visible = !xr() || !!h.last;
     if (xr()) { if (h.last) m.position.copy(h.last); m.quaternion.copy(yawQ).multiply(handQ[i]); }
     else { const s = Math.sin(now * .012) * Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 4) * .12 * k; m.position.copy(player.head).addScaledVector(look, .5 + s).addScaledVector(side, k * .3 * Math.min(1, camera.aspect * 1.3)); m.position.y -= .28; m.quaternion.copy(yawQ).multiply(headQ); if (player.deskHold && !i) m.position.addScaledVector(look, .15); }
-    tmp.copy(player.head).addScaledVector(side, k * .17); tmp.y -= .26; const d = m.position.clone().sub(tmp), L = d.length(); arms[i].position.copy(tmp); arms[i].scale.set(1, L, 1); arms[i].quaternion.setFromUnitVectors(UP, d.divideScalar(L || 1));
+    tmp.copy(player.head).addScaledVector(side, k * .17); tmp.y -= .26; bend(arms[i], tmp, m.position, side.clone().multiplyScalar(k), flat.clone().negate());
     if (h.tap > .05) { sfx.tap(h.tap); buzz(i, .2 + h.tap * .5, 30); }
   });
   body.position.copy(player.head); body.rotation.y = Math.atan2(-flat.x, -flat.z);
