@@ -52,3 +52,7 @@ The room server is in `server/`, and `wrangler.jsonc` tells Cloudflare how to ru
 - Everybody who makes or joins a room before release gets FIRST CAST by itself. The owner ends that on release day, and after that nobody can get it again. For this the server keeps the scrambled number of each early player.
 - WET HANDS, YANKED, PHANTOM and FULL MUSEUM are counted by the player's own game. The server cannot check those, so they are only pictures and never give any power.
 - A badge belongs to one browser on one device. Clearing its data loses the badge.
+
+## VR only
+
+Everybody needs a headset. Only the owner can play on a phone or computer, for testing: the button shows up after the server says the owner key is right, and rooms turn away players without a headset. The game's code runs on each player's own device, so somebody who rewrites their own copy could still get around this.

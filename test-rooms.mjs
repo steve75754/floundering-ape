@@ -15,7 +15,7 @@ async function join(path, o = {}) {
   p.send = m => ws.readyState === 1 && ws.send(typeof m === 'string' ? m : JSON.stringify(m)); p.last = t => p.got.filter(m => m.t === t).at(-1); p.count = t => p.got.filter(m => m.t === t).length; p.leave = () => ws.close();
   ws.onmessage = e => { heard++; if (e.data === 'pong') return; const m = JSON.parse(e.data); if (m.t === 'no') p.why = m.why; if (m.t === 'in') Object.assign(p, { in: true, code: m.code, n: m.n, owner: m.owner }); if (m.t === 'add') (p.sees ||= {})[m.p.n] = m.p; if (m.t === 'bye' && p.sees) delete p.sees[m.n]; p.got.push(m); };
   ws.onclose = ws.onerror = () => p.closed = true; for (let i = 0; i < 300 && ws.readyState === 0; i++) await wait(10); if (ws.readyState !== 1) return p;
-  if (!o.quiet) { p.send({ t: 'hi', id: p.id, name: o.name || [ids % 30, 0, 42], fur: [.1, .5, .5], hat: 'straw', rod: 0, blocks: o.blocks, key: o.key }); for (let i = 0; i < 250 && !p.in && !p.closed; i++) await wait(10); } return p;
+  if (!o.quiet) { p.send({ t: 'hi', vr: o.vr ?? true, id: p.id, name: o.name || [ids % 30, 0, 42], fur: [.1, .5, .5], hat: 'straw', rod: 0, blocks: o.blocks, key: o.key }); for (let i = 0; i < 250 && !p.in && !p.closed; i++) await wait(10); } return p;
 }
 const tag = (viewer, p) => viewer.sees?.[p.n]?.tag, same = (...a) => a.every(x => x === a[0]);
 
@@ -38,6 +38,10 @@ a.send({ t: 'fish', name: 'Mudzilla', kg: 60 }); await wait(2100); a.send({ t: '
 // blocking
 b.send({ t: 'block', tag: tag(b, a), on: true }); await until(() => !a.sees[b.n]); { const n = a.count('p'), m = b.count('p'), k = c.count('p'); b.send({ t: 'p', d: pose(3.2) }); a.send({ t: 'p', d: pose(1) }); await until(() => c.count('p') >= k + 2); ok('everybody else still sees them move', c.count('p') === k + 2); await settle(); ok('blocked people cannot see each other move', a.count('p') === n && b.count('p') === m && !a.sees[b.n] && !!b.sees[a.n]); }
 { const bt = [tag(b, a)], id = b.id; b.leave(); await settle(); const b2 = await join(J, { id, blocks: bt }); await settle(); ok('still blocked after leaving and coming back', !a.sees[b2.n] && !!b2.sees[a.n]); b2.send({ t: 'block', tag: bt[0], on: false }); await settle(); ok('unblocking brings them back', !!a.sees[b2.n]); b2.leave(); }
+
+// VR only, except for the owner
+{ const ask = async (key, origin = GAME) => { const r = await fetch(base + 'owner', { method: 'POST', body: key, headers: { origin } }); return r.status + ' ' + await r.text(); }; ok('the owner key is checked for playing on a screen', await ask(KEY) === '200 yes' && await ask('a wrong owner key') === '200 no' && await ask('') === '200 no'); ok('only the game can ask', (await ask(KEY, 'https://evil.test')).startsWith('403'));
+  const f = await join('make', { vr: false }); ok('no headset, no room', !f.in && f.why === 'YOU NEED A VR HEADSET'); const o = await join('make', { vr: false, key: KEY }); ok('the owner can join from a phone', o.in && o.owner); o.leave(); }
 
 // badges
 { const own = await join('make', { key: KEY }), K = 'join/' + own.code, id = newId(), x = await join(K, { id }), y = await join(K), z = await join(K); await settle(); const look = (p, badge) => p.send({ t: 'look', name: [5, 5, 5], fur: [.9, .9, .9], hat: 'none', rod: 0, badge }), xt = tag(own, x), give = (badge, on, tag = xt) => own.send({ t: 'give', tag, badge, on });

@@ -10,9 +10,14 @@ const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 const goodTag = t => typeof t === 'string' && /^[0-9a-f]{16}$/.test(t);
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(CODE))].map(b => KEYS[b & 15]).join('');
 
+// is this the owner's secret key? A wrong guess costs a second
+const isOwner = async (key, env) => { const k = env.OWNER_KEY, yes = typeof key === 'string' && typeof k === 'string' && k.length >= 12 && await hash('k' + key) === await hash('k' + k); if (!yes) await new Promise(r => setTimeout(r, 1000)); return yes; };
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), [, what, code] = url.pathname.split('/');
+    // the game asks this before it lets somebody play without a headset
+    if (what === 'owner' && req.method === 'POST') { const o = req.headers.get('Origin'); if (!env.ORIGINS.split(',').includes(o)) return new Response('Not from the game', { status: 403 }); const key = (await req.text()).slice(0, 200); return new Response(await isOwner(key, env) ? 'yes' : 'no', { headers: { 'Access-Control-Allow-Origin': o, 'Cache-Control': 'no-store' } }); }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Floundering Ape room server. Play at https://steve75754.github.io/floundering-ape/');
     if (!env.ORIGINS.split(',').includes(req.headers.get('Origin'))) return new Response('Not from the game', { status: 403 });
     const room = c => env.ROOM.get(env.ROOM.idFromName(c)), go = c => room(c).fetch(new Request('https://room/' + c, req));
@@ -87,7 +92,8 @@ export class Room extends DurableObject {
   async hello(ws, p, m) {
     if (typeof m.id !== 'string' || !/^[0-9a-f]{32}$/.test(m.id) || !this.looks(p, m)) return this.end(ws, 'BAD MESSAGE');
     const tag = (await hash(m.id)).slice(0, 16); let owner = false;
-    if (m.key) { const k = this.env.OWNER_KEY; owner = typeof m.key === 'string' && typeof k === 'string' && k.length >= 12 && await hash('k' + m.key) === await hash('k' + k); if (!owner) await new Promise(r => setTimeout(r, 1000)); }
+    if (m.key) owner = await isOwner(m.key, this.env);
+    if (!owner && m.vr !== true) return this.end(ws, 'YOU NEED A VR HEADSET');
     if (!owner && await this.desk().banned(tag)) return this.end(ws, 'YOU ARE BANNED');
     const given = await this.desk().arrive(tag);
     if (ws.deserializeAttachment()?.gone) return;

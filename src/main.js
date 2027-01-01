@@ -189,7 +189,7 @@ const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed 
 const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
 const friends = new Friends(scene, { hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
 const ownerKey = () => { try { return localStorage.getItem('ape-owner') || undefined; } catch {} };
-const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey() }; }, on: (e, m) => {
+const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey(), vr: xr() }; }, on: (e, m) => {
   const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40] };
   if (e === 'in') { modes.stop(true); pc.code = ''; pc.view = null; say(m.badKey ? 'In the room. The owner key is wrong' : `You are in room ${net.code}`, 4); sfx.win(); if (net.made) net.act('night', { on: save.night }); else if (m.night !== save.night) setNight(m.night); net.made = false; save.owner = net.owner; if (net.given?.includes('first') && !save.given.includes('first')) { say('You got the FIRST CAST badge for playing early! Put it on at the computer', 7); sfx.win(); } gotBadges(); }
   if (e === 'given') { gotBadges(); for (const b of m.fresh) { say(`The owner gave you the ${badge(b).name} badge`, 6); sfx.win(); } }
@@ -349,15 +349,21 @@ function interact() {
   if (f) { const look = camera.getWorldDirection(new V()); frogs.slice().sort((a, b) => b.m.position.clone().sub(player.head).normalize().dot(look) - a.m.position.clone().sub(player.head).normalize().dot(look)).slice(0, 1).forEach(ribbit); }
   else if ((b = nearButton())) b.press(); else if (player.head.distanceTo(world.places.bell) < 2.2) ringBell(); else if (!grabFish(player.head, 1, 1.7)) say('Nothing to grab here', 1.5);
 }
-$('keep').onclick = () => { try { const k = $('key').value.trim(); k ? localStorage.setItem('ape-owner', k) : localStorage.removeItem('ape-owner'); $('key').value = ''; $('own').open = false; $('note').textContent = k ? 'Owner key saved on this device.' : 'Owner key removed.'; } catch {} };
+// this is a VR game. Only the owner can play on a flat screen, for testing, and the server decides who that is
+async function flatCheck(saved) {
+  const k = ownerKey(); let yes = await net.isOwner(k); try { if (yes === null) yes = localStorage.getItem('ape-flat') === k && !!k; else if (yes) localStorage.setItem('ape-flat', k); else localStorage.removeItem('ape-flat'); } catch {}
+  $('play').hidden = !yes; if (saved) $('note').textContent = yes ? 'Owner key saved. You can play on this screen.' : k ? 'That owner key did not work.' : 'Owner key removed.'; else if (yes) $('note').textContent = 'Welcome back, owner.';
+}
+$('keep').onclick = () => { try { const k = $('key').value.trim(); k ? localStorage.setItem('ape-owner', k) : localStorage.removeItem('ape-owner'); $('key').value = ''; $('own').open = false; $('note').textContent = 'Checking...'; flatCheck(true); } catch {} };
 addEventListener('keydown', e => e.target === $('key') && e.stopImmediatePropagation(), true);
-$('play').onclick = () => { playing = true; wake(); $('menu').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; if (!touch) try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} };
+$('play').onclick = () => { if ($('play').hidden) return; playing = true; wake(); $('menu').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; if (!touch) try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} };
 $('vr').onclick = async () => {
   wake(); try { slow = 0; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); await renderer.xr.setSession(s); playing = true; $('menu').hidden = true; try { s.updateTargetFrameRate?.(72)?.catch?.(() => {}); } catch {}
     s.addEventListener('end', () => { playing = false; $('menu').hidden = false; $('hud').hidden = $('pad').hidden = true; player.hands.forEach(h => { h.last = null; h.held = false; }); setTimeout(fit, 50); });
   } catch (e) { $('note').textContent = 'VR could not start: ' + e.message; }
 };
-(async () => { let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch {} $('vr').disabled = !ok; $('note').textContent = ok ? 'Headset ready. Press Enter VR.' : isSecureContext ? 'No VR headset found here. You can still play on this screen.' : 'VR needs a web address that starts with https.'; })();
+(async () => { let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch {} const ua = navigator.userAgent; if (/Android|iPhone/.test(ua) && !/Oculus|Quest|Pico|VR/i.test(ua)) ok = false; /* some phones call themselves headsets */
+  $('vr').disabled = !ok; $('note').textContent = ok ? 'Headset ready. Press Enter VR.' : isSecureContext ? 'This is a VR game. Open this page in the browser on your headset.' : 'VR needs a web address that starts with https.'; flatCheck(); })();
 
 // ---------- the loop ----------
 const headL = new V(0, 1.2, 0), handL = [new V(), new V()], handQ = [new THREE.Quaternion(), new THREE.Quaternion()], aimQ = new THREE.Quaternion(), headQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), UP = new V(0, 1, 0);

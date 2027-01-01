@@ -11,6 +11,8 @@ export class Net {
   clear() { this.code = null; this.n = 0; this.owner = false; this.players = new Map(); this.game = null; this.desk = null; this.given = null; }
   get ready() { return !!this.url; }
   get inside() { return this.state === 'in'; }
+  // true, false, or null when the server cannot be reached
+  async isOwner(key) { if (!this.ready || !key) return false; try { const r = await fetch(this.url.replace(/^ws/, 'http') + '/owner', { method: 'POST', body: key }); return r.ok ? await r.text() === 'yes' : null; } catch { return null; } }
   make() { this.open('make'); }
   join(code) { if (goodCode(code)) this.open('join/' + code); }
   open(path) {

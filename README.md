@@ -2,7 +2,7 @@
 
 A VR fishing game for the Quest browser. You are a monkey, and you move by swinging your arms.
 
-**Play:** https://steve75754.github.io/floundering-ape/ (open it in the Quest browser and press the VR button)
+**Play:** https://steve75754.github.io/floundering-ape/ (open it in the Quest browser and press the VR button). It is VR only. The owner can also test it on a phone or computer.
 
 ## Places
 - **The lake**: dock, two frogs, waterfall and a secret pond
@@ -15,7 +15,7 @@ A VR fishing game for the Quest browser. You are a monkey, and you move by swing
 Fishing derby, ring race, and two kinds of tag. Press B to stop a game.
 
 ## The computer
-A wooden computer in the games house. Press it with your hands, or tap it on a phone, to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. ROOM makes or joins a private room, and PLAYERS has mute, block and report. BADGES picks the badge on your chest.
+A wooden computer in the games house. Press it with your hands to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. ROOM makes or joins a private room, and PLAYERS has mute, block and report. BADGES picks the badge on your chest.
 
 ## Rules
 The code of conduct is on the big board by the start. The words are in `src/rules.js`. How playing together works, with reporting, kicking and banning, is in `MULTIPLAYER.md`.
