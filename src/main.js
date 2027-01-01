@@ -3,8 +3,8 @@ import { Mover, ground, query, hit, focus } from './physics.js';
 import { Fishing, FISH, RODS, pick, lair, moveLair, perks } from './fishing.js';
 import { Modes, RINGS, MEDALS } from './modes.js';
 import { buildWorld, makeFrog, makeFish, makeMonkey, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
-import { S, SUN, HAZE, merge, paint, at, tube, dye, look as style, retro } from './surfaces.js';
-import { blocky, boards } from './retro.js';
+import { S, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
+import { blocky, boards, fit as fitText } from './retro.js';
 import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
 import { sfx, wake, ambient, volume } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
@@ -13,13 +13,10 @@ const V = THREE.Vector3, $ = id => document.getElementById(id);
 // ---------- scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
-renderer.shadowMap.enabled = true; document.body.prepend(renderer.domElement);
+document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HAZE, 24, 145);
 const camera = new THREE.PerspectiveCamera(75, 1, .07, 300), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
-const hemi = new THREE.HemisphereLight(0xd6bcd6, 0x8a6f58, 2.3); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffb27a, 4.2); sun.position.copy(SUN).multiplyScalar(150); sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -96, right: 96, top: 62, bottom: -62, near: 20, far: 290 }); sun.shadow.mapSize.set(...(/Quest|Mobile/.test(navigator.userAgent) ? [3072, 2048] : [4096, 3072])); sun.shadow.bias = -.001; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(sun);
-const world = buildWorld(scene); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+const world = buildWorld(scene);
 const fit = () => { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 88 : 75; camera.updateProjectionMatrix(); };
 addEventListener('resize', fit); fit();
 
@@ -35,18 +32,18 @@ function panel(w, h, size) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * h / w), new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false }));
   m.draw = f => { const x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; f(x, w, h); t.needsUpdate = true; }; return m;
 }
-const card = (x, a, b, w, h, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, w, h, 22); x.fill(); };
-const write = (x, s, a, b, px, c = '#fff', max) => { x.font = `700 ${px}px system-ui, sans-serif`; x.fillStyle = c; x.fillText(s, a, b, max); };
+const dark = (x, w, h) => { x.fillStyle = '#26231d'; x.fillRect(0, 0, w, h); };
 
 // a board with plain square letters painted on it
-function plate(w, h, size, rows, tone) { const m = panel(w, h, size); m.material.map.magFilter = THREE.NearestFilter; m.material.map.generateMipmaps = true; m.write = l => m.draw(x => { boards(x, w, h, rows, tone); l.forEach(([t, y, s = 1, c = '#1d1813']) => blocky(x, t, w / 2, y, s, c)); }); return m; }
+function plate(w, h, size, rows, tone) { const m = panel(w, h, size); m.material.map.magFilter = THREE.NearestFilter; m.material.map.generateMipmaps = true; m.write = (l, c = tone) => m.draw(x => { boards(x, w, h, rows, c); l.forEach(([t, y, s = 1, c = '#1d1813']) => blocky(x, t, w / 2, y, s, c)); }); return m; }
+const wrap = (s, n) => s.split(' ').reduce((l, w) => { const e = l[l.length - 1]; if (e !== undefined && (e + ' ' + w).length <= n) l[l.length - 1] = e + ' ' + w; else l.push(w); return l; }, []); // split into lines of n letters
 const toast = panel(1024, 256, .8); toast.material.depthTest = false; toast.renderOrder = 9; scene.add(toast);
 let msg = '', msgT = 0, lastToast = '';
 function say(s, t = 3) { msg = s; msgT = t; }
 const info = panel(512, 400, .2);
 function drawInfo() {
   const v = save.bag.reduce((a, f) => a + f.value, 0), found = Object.keys(save.seen).length;
-  info.draw((x, w, h) => { x.fillStyle = '#26231d'; x.fillRect(0, 0, w, h); [[`${save.coins} COINS`, 24, 8], [`BAG: ${save.bag.length} FISH`, 112, 5], [`WORTH ${v}`, 166, 5], [RODS[save.rod].name, 224, 4], [`${found} OF ${FISH.length} KINDS FOUND`, 278, 4], ['A: PUT ROD AWAY', 340, 4]].forEach(([t, y, k], n) => blocky(x, t, w / 2, y, k, n ? '#d8d2c0' : '#e0c060')); });
+  info.draw((x, w, h) => { dark(x, w, h); [[`${save.coins} COINS`, 24, 8], [`BAG: ${save.bag.length} FISH`, 112, 5], [`WORTH ${v}`, 166, 5], [RODS[save.rod].name, 224, 4], [`${found} OF ${FISH.length} KINDS FOUND`, 278, 4], ['A: PUT ROD AWAY', 340, 4]].forEach(([t, y, k], n) => blocky(x, t, w / 2, y, k, n ? '#d8d2c0' : '#e0c060')); });
   $('stats').textContent = `${save.coins} coins · ${save.bag.length} fish in bag (${v}) · ${RODS[save.rod].name} · ${found}/${FISH.length} kinds`;
   buttons?.forEach(b => b.refresh()); museum?.();
 }
@@ -58,23 +55,22 @@ const title = plate(150, 60, 4.2, 4, [104, 86, 66]); { const t = world.sign; tit
 title.write([['FLOUNDERING', 9, 2, '#d8d2c0'], ['APE', 30, 4, '#d8d2c0']]);
 
 // ---------- your monkey ----------
-retro(true);
 const hands = [0, 1].map(i => {
-  const k = i ? -1 : 1, l = [paint('fur', S(3), FUR, at(0, .006, .015, .052, .034, .068), { shell: .008 }), paint('skin', S(3), CREAM, at(0, -.012, -.004, .046, .027, .056))];
+  const k = i ? -1 : 1, l = [paint('fur', S(3), FUR, at(0, .006, .015, .052, .034, .068)), paint('skin', S(3), CREAM, at(0, -.012, -.004, .046, .027, .056))];
   for (let f = 0; f < 4; f++) { const x = (f - 1.5) * .024, L = [.082, .1, .096, .078][f], b = new V(x * 1.35, -.018, -.03 - L); l.push(paint('skin', tube([new V(x, 0, -.035), new V(x * 1.2, .004, -.035 - L * .5), b], [.0145, .0135, .011], 8, 3), CREAM), paint('skin', S(1), CREAM, at(b.x, b.y, b.z, .011)), paint('wet', S(1), 0x6d5444, at(b.x, b.y + .006, b.z - .002, .007, .004, .009))); }
   l.push(paint('skin', tube([new V(k * .035, -.005, .01), new V(k * .07, -.004, -.02), new V(k * .078, -.01, -.055)], [.018, .016, .012], 8, 3), CREAM), paint('skin', S(1), CREAM, at(k * .078, -.01, -.055, .012)));
   const m = merge(l); scene.add(m); return m;
 });
-const arms = [0, 1].map(() => { const m = merge([paint('fur', tube([0, .25, .5, .75, 1].map(y => new V(0, y, 0)), [.062, .06, .05, .047, .036], 14, 3), FUR, null, { shell: .011 })]); scene.add(m); return m; });
+const arms = [0, 1].map(() => { const m = merge([paint('fur', tube([0, .25, .5, .75, 1].map(y => new V(0, y, 0)), [.062, .06, .05, .047, .036], 14, 3), FUR, null)]); scene.add(m); return m; });
 const body = merge([paint('fur', S(3), FUR, at(0, -.48, .1, .17, .24, .14)), paint('fur', S(3), CREAM, at(0, -.49, .03, .12, .18, .1)), tail(new V(0, -.62, .2), -1)]); scene.add(body);
 
 // ---------- rod, line, fish ----------
 const ROD = 1.5, rod = new THREE.Group(); scene.add(rod); let rodMesh;
-function buildRod() { rodMesh?.removeFromParent(); const c = [0x8f7152, 0xb5a064, 0x5d4a44][save.rod]; rodMesh = retro(true, () => merge([paint('wood', tube([new V(0, 0, .15), new V(.006, .008, -ROD * .4), new V(0, 0, -ROD)], [.016, .011, .004], 8, 6), c), paint('wood', tube([new V(0, 0, .18), new V(0, 0, -.1)], [.022, .021], 10, 2), 0x5a4436), paint('pebble', new THREE.CylinderGeometry(.04, .04, .035, 18), 0x6f7c78, at(0, -.05, -.14, 1, 1, 1, 0, 0, 1.57)), ...[-.35, -.7, -1.05].map(z => paint('pebble', new THREE.TorusGeometry(.012, .003, 5, 10), 0x8a8a84, at(0, .018, z)))])); rod.add(rodMesh); }
+function buildRod() { rodMesh?.removeFromParent(); const c = [0x8f7152, 0xb5a064, 0x5d4a44][save.rod]; rodMesh = merge([paint('wood', tube([new V(0, 0, .15), new V(.006, .008, -ROD * .4), new V(0, 0, -ROD)], [.016, .011, .004], 8, 6), c), paint('wood', tube([new V(0, 0, .18), new V(0, 0, -.1)], [.022, .021], 10, 2), 0x5a4436), paint('pebble', new THREE.CylinderGeometry(.04, .04, .035, 18), 0x6f7c78, at(0, -.05, -.14, 1, 1, 1, 0, 0, 1.57)), ...[-.35, -.7, -1.05].map(z => paint('pebble', new THREE.TorusGeometry(.012, .003, 5, 10), 0x8a8a84, at(0, .018, z)))]); rod.add(rodMesh); }
 buildRod();
 const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(48), 3)), new THREE.LineBasicMaterial({ color: 0xffffff })); line.frustumCulled = false; scene.add(line);
 const bob = merge([paint('wet', S(2), 0xb5452f, at(0, 0, 0, .065)), paint('wet', S(2), 0xe0d6c2, at(0, -.022, 0, .056)), paint('wood', tube([new V(0, .05, 0), new V(0, .11, 0)], [.006, .005], 6, 1), 0x8a6a48)]); scene.add(bob);
-style.on = false; let trophy = null, trophyT = 0, trophyHand = 1;
+let trophy = null, trophyT = 0, trophyHand = 1;
 const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x08303f, transparent: true, opacity: .55, depthWrite: false })); scene.add(shade);
 
 function land(f, hand) {
@@ -118,67 +114,67 @@ function upgrade() { const n = RODS[save.rod + 1]; if (!n) return say('You alrea
 // ---------- every button in the world ----------
 const BAIT = [['Worms', 60], ['Glow Worms', 220], ['Banana Bait', 700]], LUCK = [['Lucky Clover', 250], ['Moon Charm', 900], ['Golden Flounder Charm', 2500]];
 const HATN = { straw: ['Straw Hat', 0], party: ['Party Hat', 50], mushroom: ['Toadstool Cap', 150], pirate: ['Pirate Hat', 300], wizard: ['Wizard Hat', 600], fish: ['Fish Hat', 1000], crown: ['Golden Crown', -1], none: ['No hat', 0] };
-const FLY = { village: 'Village', cove: 'Sunset Cove', swamp: 'Swamp', cave: 'Crystal Cave' }, MODE = { derby: ['Fishing Derby', b => b ? `best: ${b}` : 'catch the most!'], race: ['Ring Race', b => b ? `best: ${b} s` : 'gold: 60 s'], hunt: ['Tag: catch them', b => b ? `best: ${b} s` : 'you are it'], run: ['Tag: run away', b => b ? `best: ${b} s` : 'last 75 s'], stop: ['Stop game', () => 'or press B'] };
+const FLY = { village: 'Village', cove: 'Cove', swamp: 'Swamp', cave: 'Cave' }, MODE = { derby: ['Fishing Derby', b => b ? `best: ${b}` : '3 minutes'], race: ['Ring Race', b => b ? `best: ${b} s` : 'gold: 60 s'], hunt: ['Tag: catch them', b => b ? `best: ${b} s` : 'you are it'], run: ['Tag: run away', b => b ? `best: ${b} s` : 'last 75 s'], stop: ['Stop game', () => 'or press B'] };
 function newQuest() { const l = FISH.filter(f => !f.sly && !f.pull && f.zone !== 'night' && f.name !== save.quest?.name), f = l[Math.random() * l.length | 0]; save.quest = { name: f.name, pay: Math.round(25 + (f.kg[0] + f.kg[1]) * f.price * .9) }; } if (!save.quest) newQuest();
-const WHERE = { shallow: 'the lake', deep: 'the deep lake', falls: 'the waterfall', pond: 'the secret pond', cove: 'Sunset Cove', swamp: 'the swamp', cave: 'the Crystal Cave' };
+const WHERE = { shallow: 'the lake', deep: 'the deep lake', falls: 'the waterfall', pond: 'the secret pond', cove: 'the cove', swamp: 'the swamp', cave: 'the cave' };
 const worth = () => save.bag.reduce((a, f) => a + f.value, 0), bananaN = world.places.bananas.length;
 function define(id) {
-  const [k, x] = id.split(':'), red = '#a4513c', teal = '#476f6a', gold = '#8a6a34', plum = '#6a4f74';
+  const [k, x] = id.split(':'), red = [132, 96, 78], teal = [104, 112, 96], gold = [134, 116, 80], plum = [112, 98, 92], grey = [100, 94, 84];
   if (k === 'sell') return [red, () => ['Sell fish', save.bag.length ? `+${worth()} coins` : 'bag is empty'], sell];
-  if (k === 'rod') return [teal, () => { const n = RODS[save.rod + 1]; return n ? [n.name, `${n.cost} coins`] : ['Best rod!', 'you own it']; }, upgrade];
-  if (k === 'bait') return [gold, () => { const n = BAIT[save.bait]; return n ? [n[0], `${n[1]} coins`] : ['Best bait!', 'you own it']; }, () => { const n = BAIT[save.bait]; if (!n) return say('You already have the best bait'); if (pay(n[1], `${n[0]}! Fish bite faster`)) { save.bait++; store(); } }];
-  if (k === 'bag') return ['#5d5148', () => [`${save.coins} coins`, `${save.bag.length} fish in bag`], () => say(`${save.coins} coins. ${save.bananas.length} of ${bananaN} golden bananas`)];
-  if (k === 'charm') return [plum, () => { const n = LUCK[save.luck]; return n ? [n[0], `${n[1]} coins`] : ['Luckiest ape!', 'you own them all']; }, () => { const n = LUCK[save.luck]; if (!n) return say('You are as lucky as an ape can be'); if (pay(n[1], `${n[0]}! Rare fish will find you`)) { save.luck++; store(); } }];
+  if (k === 'rod') return [teal, () => { const n = RODS[save.rod + 1]; return n ? [n.name, `${n.cost} coins`] : ['Best rod', 'you own it']; }, upgrade];
+  if (k === 'bait') return [gold, () => { const n = BAIT[save.bait]; return n ? [n[0], `${n[1]} coins`] : ['Best bait', 'you own it']; }, () => { const n = BAIT[save.bait]; if (!n) return say('You already have the best bait'); if (pay(n[1], `${n[0]}! Fish bite faster`)) { save.bait++; store(); } }];
+  if (k === 'bag') return [grey, () => [`${save.coins} coins`, `${save.bag.length} fish in bag`], () => say(`${save.coins} coins. ${save.bananas.length} of ${bananaN} golden bananas`)];
+  if (k === 'charm') return [plum, () => { const n = LUCK[save.luck]; return n ? [n[0], `${n[1]} coins`] : ['All charms', 'you own them']; }, () => { const n = LUCK[save.luck]; if (!n) return say('You have every charm'); if (pay(n[1], `${n[0]}! Rare fish will find you`)) { save.luck++; store(); } }];
   if (k === 'hat') return [save.hat === x ? teal : plum, () => [HATN[x][0], save.hat === x ? 'wearing it' : save.hats.includes(x) ? 'put it on' : x === 'crown' ? `${save.bananas.length}/${bananaN} bananas` : `${HATN[x][1]} coins`], () => { if (!save.hats.includes(x)) { if (x === 'crown') { sfx.no(); return say(`Find all ${bananaN} golden bananas to earn the crown`); } if (!pay(HATN[x][1], `${HATN[x][0]}! Look in the mirror`)) return; save.hats.push(x); } save.hat = x; dress(); store(); }];
-  if (k === 'mode') return [x === 'stop' ? '#5d5148' : { derby: teal, race: gold, hunt: red, run: plum }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? modes.stop() : modes.start(x)];
+  if (k === 'mode') return [x === 'stop' ? grey : { derby: teal, race: gold, hunt: red, run: plum }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? modes.stop() : modes.start(x)];
   if (k === 'quest') return [gold, () => [`I need: ${save.quest.name}`, `pays ${save.quest.pay} coins`], () => say(`Look in ${WHERE[FISH.find(f => f.name === save.quest.name).zone]}`, 4)];
-  if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Delicious! +${save.quest.pay} coins`, 4); newQuest(); store(); }];
+  if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Thanks! +${save.quest.pay} coins`, 4); newQuest(); store(); }];
   return [red, () => [FLY[x], 'launch!'], () => { const c = world.places.cannons[x]; player.launch(new V(c.x, ground(c.x, c.z) + .75, c.z), 3.2); fishing.reset(); sfx.boom(); buzz(0, 1, 300); buzz(1, 1, 300); say(`Off to ${FLY[x]}!`, 2); }];
 }
-const stall = [.5, -.5].map((o, i) => ({ id: i ? 'rod' : 'sell', x: SHOP.x + o, y: SHOP.y + .58, z: SHOP.z - .33, yaw: Math.PI, size: .75, plain: true }));
+const stall = [.5, -.5].map((o, i) => ({ id: i ? 'rod' : 'sell', x: SHOP.x + o, y: SHOP.y + .58, z: SHOP.z - .33, yaw: Math.PI, size: .75 }));
 buttons = [...stall, ...world.places.buttons].map(d => {
-  const b = d.plain ? plate(80, 46, d.size, 3, d.id === 'sell' ? [132, 96, 78] : [104, 112, 96]) : panel(400, 230, d.size); b.position.set(d.x, d.y, d.z); b.rotation.y = d.yaw; b.hw = d.size / 2; b.hh = d.size * .2875; scene.add(b); let last = ''; const act = define(d.id)[2]; b.id_ = d.id;
-  b.refresh = () => { const [c, t] = define(d.id), [p, q] = t(), k = c + p + q; if (k === last) return; last = k; if (d.plain) return b.write([[p.slice(0, 13), 11, 1, '#f0ead8'], [q.slice(0, 13), 27, 1, '#f0ead8']]); b.draw((x, w, h) => { card(x, 0, 0, w, h, c); write(x, p, w / 2, 80, p.length > 15 ? 40 : 54, '#fff', 370); write(x, q, w / 2, 165, 40, '#ffe3bd', 370); }); };
+  const H = d.flat ? 38 : 46, b = plate(80, H, d.size, 3); b.position.set(d.x, d.y, d.z); b.rotation.y = d.yaw; b.hw = d.size / 2; b.hh = d.size * H / 160; scene.add(b); let last = ''; const act = define(d.id)[2]; b.id_ = d.id;
+  b.refresh = () => { const [c, t] = define(d.id), [p, q] = t(), k = c + p + q; if (k === last) return; last = k; const a = wrap(p, 13), l = [...a, ...wrap(q, 13)], g = l.length > 3 ? 10 : 12, y = (H - l.length * g) / 2 + 2 | 0; b.write(l.map((s, i) => [s, y + i * g, 1, i < a.length ? '#f0ead8' : '#e0c060']), c); };
   b.press = () => { act(); b.cool = 30; }; return b;
 });
 const nearButton = () => { const look = camera.getWorldDirection(new V()); let best = null, bs = .55; for (const b of buttons) { tmp.subVectors(b.position, player.head); const d = tmp.length(); if (d > 2.5) continue; const front = -(tmp.x * Math.sin(b.rotation.y) + tmp.z * Math.cos(b.rotation.y)); if (front < 0) continue; const s = tmp.divideScalar(d).dot(look); if (s > bs) { bs = s; best = b; } } return best; };
 
 // signs
-for (const l of world.places.labels) { const h = l.big ? .62 : .26, m = panel(512, Math.round(512 * h / l.w), l.w); m.draw((x, w, H) => { const px = Math.min(H * .72, 900 / l.text.length); x.font = `900 ${px}px Georgia, serif`; x.lineWidth = px * .16; x.lineJoin = 'round'; x.strokeStyle = '#3c2417'; x.strokeText(l.text, w / 2, H / 2, w - 16); x.fillStyle = '#ead6a4'; x.fillText(l.text, w / 2, H / 2, w - 16); }); m.position.set(l.x, l.y, l.z); m.rotation.y = l.yaw; m.seen = 45; scene.add(m); (world.signs ||= []).push(m); if (l.both) { const n = m.clone(); n.position.x += l.both[0]; n.position.z += l.both[1]; n.rotation.y += Math.PI; n.seen = 45; scene.add(n); world.signs.push(n); m.position.x += 0; } }
+for (const l of world.places.labels) { const h = l.big ? .62 : .26, W = Math.max(l.text.length * 6 + 4, Math.ceil(11 * l.w / h)), m = panel(W, Math.round(W * h / l.w), l.w); m.material.map.magFilter = THREE.NearestFilter; m.draw((x, w, H) => blocky(x, l.text, w / 2, Math.round((H - 7) / 2), 1, '#e6dfc8')); m.position.set(l.x, l.y, l.z); m.rotation.y = l.yaw; m.seen = 45; scene.add(m); (world.signs ||= []).push(m); if (l.both) { const n = m.clone(); n.position.x += l.both[0]; n.position.z += l.both[1]; n.rotation.y += Math.PI; n.seen = 45; scene.add(n); world.signs.push(n); } }
 
 // ---------- villagers ----------
 const TALK = {
-  barnacle: [0x8c6a4a, 'pirate', 'Captain Barnacle', ['Better bait, faster bites!', 'The sea cove has a monster called Captain Tooth.', 'Hold on to the pier when it pulls!']],
-  hattie: [0xc08a5a, 'party', 'Hattie', ['Hats, darling! Try the mirror.', 'Find every golden banana and the crown is yours.']],
-  fig: [0x77706a, 'wizard', 'Professor Fig', ['Every fish you catch goes on my wall.', 'Some fish only bite at night. Ring the bell!', 'The flounder hides where bubbles rise.']],
-  bongo: [0xa8633f, 'none', 'Coach Bongo', ['Pick a game! Tag is my favorite.', 'Race the rings all the way round the lake!']],
-  nana: [0x9a5a4a, 'straw', 'Nana', ['Bring me the fish on my sign. I pay well!', 'Soup is nearly ready, dear.']],
-  salt: [0x8a8580, 'pirate', 'Old Salt', ['Climb the lighthouse stones, if you dare.', 'That wreck was the Salty Banana.', 'The sun never quite sets here.']],
-  moss: [0x6f7a4a, 'mushroom', 'Mama Moss', ['Charms bring rare fish, little ape.', 'The red mushroom is the bounciest.', 'Mudzilla sleeps in these pools...']],
+  barnacle: [0x8c6a4a, 'pirate', 'Bait seller', ['Better bait means faster bites.', 'There is a very big fish at the cove.', 'Hold on to the pier when it pulls.']],
+  hattie: [0xa07c58, 'party', 'Hat seller', ['Buy a hat and look in the mirror.', 'Find every golden banana to get the crown.']],
+  fig: [0x77706a, 'wizard', 'Museum keeper', ['Every kind of fish you catch goes on the wall.', 'Some fish only bite at night. Ring the bell.', 'The flounder hides where bubbles rise.']],
+  bongo: [0x8f6244, 'none', 'Coach', ['Pick a game on the wall.', 'The ring race goes around the lake.']],
+  nana: [0x85604e, 'straw', 'Cook', ['Bring me the fish on my sign. I will pay you.']],
+  salt: [0x8a8580, 'pirate', 'Sailor', ['You can climb the stones on the lighthouse.', 'The mast on the wreck has a banana on top.']],
+  moss: [0x6f7a4a, 'mushroom', 'Charm seller', ['Charms bring rare fish.', 'The biggest mushroom bounces the highest.', 'There is a very big fish in this swamp.']],
 };
 const folk = world.places.folk.map(f => { const [fur, hat, name, lines] = TALK[f.who], m = makeMonkey({ fur, hat, lite: true }); m.scale.setScalar(1.05); m.position.set(f.x, f.y, f.z); m.rotation.y = f.yaw; scene.add(m); return { m, name, lines, yaw: f.yaw, i: 0, t: 0 }; });
-const bubble = panel(700, 170, 1); bubble.material.depthTest = false; bubble.renderOrder = 8; bubble.visible = false; scene.add(bubble); let talker = null;
+const bubble = panel(700, 140, 1); bubble.material.depthTest = false; bubble.renderOrder = 8; bubble.visible = false; scene.add(bubble); let talker = null;
 
 // ---------- golden bananas ----------
-const banGeo = merge([paint('glow', tube([new V(-.16, .1, 0), new V(-.09, -.03, 0), new V(.03, -.06, 0), new V(.15, .04, 0)], [.018, .052, .055, .014], 10, 4), 0xf0b92e, null, { fade: 0, blotch: .2, each: (c, x, y, z, a, b) => c.multiplyScalar(.75 + b * .3) }), paint('glow', S(1), 0x6a4a20, at(-.165, .11, 0, .02))]);
+const banGeo = merge([paint('glow', tube([new V(-.16, .1, 0), new V(-.09, -.03, 0), new V(.03, -.06, 0), new V(.15, .04, 0)], [.018, .052, .055, .014], 10, 4), 0xf0b92e, null, { fade: 0, each: (c, x, y, z, a, b) => c.multiplyScalar(.75 + b * .3) }), paint('glow', S(1), 0x6a4a20, at(-.165, .11, 0, .02))]);
 const bananas = world.places.bananas.map((p, i) => { const m = banGeo.clone(); m.position.set(...p); m.scale.setScalar(1.25); m.got = save.bananas.includes(i); scene.add(m); return m; });
-function takeBanana(i) { bananas[i].got = true; bananas[i].visible = false; save.bananas.push(i); save.coins += 25; sfx.banana(); const n = save.bananas.length; if (n === bananaN) { save.hats.push('crown'); save.hat = 'crown'; dress(); say('You found them ALL! The Golden Crown is yours!', 8); } else say(`Golden banana! ${n} of ${bananaN}. +25 coins`, 3.5); store(); }
+function takeBanana(i) { bananas[i].got = true; bananas[i].visible = false; save.bananas.push(i); save.coins += 25; sfx.banana(); const n = save.bananas.length; if (n === bananaN) { save.hats.push('crown'); save.hat = 'crown'; dress(); say('You found every banana. You get the crown', 8); } else say(`Golden banana! ${n} of ${bananaN}. +25 coins`, 3.5); store(); }
 
 // ---------- fish museum ----------
 const wallFish = []; museum = () => FISH.forEach((f, i) => {
   const s = world.places.museum[i]; if (!s) return; const got = save.seen[f.name]; let w = wallFish[i]; const key = got ? got.toFixed(1) : '?'; if (w?.key === key) return;
-  if (!w) { w = wallFish[i] = { p: panel(400, 90, 1.25) }; w.p.position.set(s.x, s.y - .3, s.z); w.p.rotation.y = s.yaw; scene.add(w.p); }
-  w.key = key; w.p.draw((x, W, H) => write(x, got ? `${f.name}  ${key} kg` : `??? ${f.pull ? '(huge)' : ''}`, W / 2, H / 2, 36, '#ead6a4', 380));
+  if (!w) { w = wallFish[i] = { p: plate(140, 30, 1.25, 2, [84, 74, 60]) }; w.p.position.set(s.x, s.y - .3, s.z); w.p.rotation.y = s.yaw; scene.add(w.p); }
+  w.key = key; w.p.write(got ? [[f.name, 5, 1, '#e6dfc8'], [`${key} kg`, 17, 1, '#e0c060']] : [[f.pull ? '??? (huge)' : '???', 11, 1, '#b0a890']]);
   if (got && !w.m) { w.m = makeFish({ ...f, len: f.sly ? .8 : 1 }); w.m.position.set(s.x + Math.sin(s.yaw) * .1, s.y + .05, s.z + Math.cos(s.yaw) * .1); w.m.rotation.set(0, s.yaw + Math.PI / 2, 0); if (f.sly) { w.m.rotation.set(0, s.yaw, 0); w.m.rotateX(Math.PI / 2); w.m.rotateY(Math.PI / 2); } w.m.scale.setScalar(.95); scene.add(w.m); }
 }); 
 
-// ---------- the Driftbox computer ----------
+// ---------- the computer ----------
 const PC = world.places.computer, PCW = 1.5, KEY = [PH + 50, PH + 190], PCH = PCW * PH / PW; let doll, dyed = 0, saveSoon = 1, drawnAt = 0;
 function recolor() { const c = furHex(save.fur); for (const m of [...hands, ...arms, body, twin, doll]) if (m) dye(m, FUR, c); dyed = 0; } // the mirror's hands share these, so they change too
 const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed = 1; if (what === 'set') volume(save.set.volume); });
 const pcScreen = panel(PW, PH, PCW); pcScreen.position.set(PC.x, PC.y, PC.z); pcScreen.rotation.y = PC.yaw; scene.add(pcScreen);
 const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.28, .17, .14), 0xb39a7c)]), l = panel(256, 150, .265); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - 2) * .3, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
-function drawKeys() { pcKeys.forEach((g, i) => g.l.draw((x, w, h) => { const on = pc.tab === i; if (on) card(x, 4, 4, w - 8, h - 8, '#e29a4a'); if (!on) card(x, 4, 4, w - 8, h - 8, '#4a3120b0'); write(x, TABS[i], w / 2, h / 2, 56, on ? '#3a2110' : '#fff0cf', w - 24); })); } drawKeys();
+function drawKeys() { pcKeys.forEach((g, i) => g.l.draw((x, w, h) => { const on = pc.tab === i; x.fillStyle = on ? '#b3a272' : '#4a463c'; x.fillRect(6, 6, w - 12, h - 12); fitText(x, TABS[i], w / 2, h / 2, w - 16, 5, on ? '#1d1813' : '#e6e0d0'); })); } drawKeys();
 // where a point is on the computer: pixels across and down, and how far in front of the glass
 function pcSpot(p) { const c = Math.cos(PC.yaw), s = Math.sin(PC.yaw), x = p.x - PC.x, z = p.z - PC.z; return [((x * c - z * s) / PCW + .5) * PW, (.5 - (p.y - PC.y) / PCH) * PH, x * s + z * c]; }
 function pcTouch(x, y) { // returns the slider being held, if it is one
@@ -207,41 +203,35 @@ function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, 
 
 // ---------- the magic mirror: really a second monkey in a hidden room, copying you ----------
 let twin, twinHands = [], twinArms = []; const MIR = world.places.mirror;
-function dress() { twin?.removeFromParent(); twin = retro(true, () => makeMonkey({ hat: save.hat, arms: false })); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = retro(true, () => makeMonkey({ hat: save.hat })); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); }
+function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); }
 
 // ---------- game modes ----------
 const modes = new Modes({ say: (t, s) => say(t, s), win: c => { save.coins += c; store(); }, sound: n => sfx[n]?.(), best: save.best });
-const botMesh = [0xc08a5a, 0x77706a, 0x8c5a4a, 0xb0895a].map((fur, i) => { const m = makeMonkey({ fur, hat: ['party', 'none', 'mushroom', 'straw'][i], lite: true }); m.scale.setScalar(.85); m.visible = false; scene.add(m); return m; });
-const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1.35, .07, 8, 36), new THREE.MeshBasicMaterial({ color: 0xffc14d })), ringNext = new THREE.Mesh(ringMesh.geometry, new THREE.MeshBasicMaterial({ color: 0xffc14d, transparent: true, opacity: .35 }));
-const beam = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 10, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xffc14d, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide })); scene.add(ringMesh, ringNext, beam);
+const botMesh = [0xa07c58, 0x77706a, 0x7d5848, 0x94805e].map((fur, i) => { const m = makeMonkey({ fur, hat: ['party', 'none', 'mushroom', 'straw'][i], lite: true }); m.scale.setScalar(.85); m.visible = false; scene.add(m); return m; });
+const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1.35, .07, 5, 16), new THREE.MeshBasicMaterial({ color: 0xd8b04a })), ringNext = new THREE.Mesh(ringMesh.geometry, new THREE.MeshBasicMaterial({ color: 0xd8b04a, transparent: true, opacity: .35 }));
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xd8b04a, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide })); scene.add(ringMesh, ringNext, beam);
 const board = panel(800, 190, .72); board.material.depthTest = false; board.renderOrder = 9; board.visible = false; scene.add(board); let lastBoard = '';
 
-// ---------- day and night, fire, fireflies, lighthouse ----------
-function setNight(on) { save.night = perks.night = on; const h = world.night(on); scene.fog.color.copy(h); hemi.color.set(on ? 0x8390c8 : 0xd6bcd6); hemi.groundColor.set(on ? 0x3c4258 : 0x8a6f58); hemi.intensity = on ? 1.7 : 2.3; stars.visible = on; sun.color.set(on ? 0xa9bcf0 : 0xffb27a); sun.intensity = on ? 1.9 : 4.2; flies.material.opacity = on ? 1 : .6; lightBeam.visible = on; shaft.material.uniforms.c.value.set(on ? 0x8fa6e0 : 0xffc59a); halos.visible = on; }
-const bellMesh = merge([paint('wet', new THREE.CylinderGeometry(.16, .36, .55, 20, 1, true).translate(0, -.1, 0), 0xb8923f), paint('wet', S(2), 0xb8923f, at(0, .17, 0, .165, .1, .165)), paint('wet', S(1), 0x6a5630, at(0, -.36, 0, .08))]); bellMesh.children.forEach(m => m.material = m.material.clone()); bellMesh.position.copy(world.places.bell); scene.add(bellMesh); bellMesh.children[0].material.side = THREE.DoubleSide; let ring = 0, bellNear = false;
-function ringBell() { if (ring > .5) return; ring = 2.5; sfx.bell(); setNight(!save.night); store(); say(save.night ? 'Night falls. New fish are waking up...' : 'Back to sunset', 3.5); }
-const dots = (list, size, color) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); const t = document.createElement('canvas'); t.width = t.height = 32; const x = t.getContext('2d'), q = x.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(.25, '#fffa'); q.addColorStop(1, '#fff0'); x.fillStyle = q; x.fillRect(0, 0, 32, 32); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(t), size, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); scene.add(p); return p; };
-const [fx, , fz, fr] = world.places.fireflies, flyHome = Array.from({ length: 90 }, (_, i) => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (i < 60 ? fr : 20), x = (i < 60 ? fx : 0) + Math.cos(a) * r, z = (i < 60 ? fz : 52) + Math.sin(a) * r; return [x, Math.max(0, ground(x, z)) + .5 + Math.random() * 1.8, z]; });
-const stars = dots(Array.from({ length: 420 }, () => { const a = Math.random() * 6.283, y = .1 + Math.random() * .88, r = Math.sqrt(1 - y * y); return [Math.cos(a) * r * 215, y * 215, Math.sin(a) * r * 215]; }), 2.1, 0xdfe6ff); stars.frustumCulled = false;
-const flies = dots(flyHome, .15, 0xd8f07a), halos = dots(world.places.lamps, 1.5, 0xff9a40), // light you can see in the air: strongest in the middle, nothing at the edges, fading along its length
-glowCone = (r0, r1, len, color, power) => new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 40, 1, true).translate(0, -len / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(color) }, p: { value: power } },
-  vertexShader: `varying vec3 n,w; varying float f; void main(){ f=uv.y; n=normalize(mat3(modelMatrix)*normal); vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }`,
-  fragmentShader: `uniform vec3 c; uniform float p; varying vec3 n,w; varying float f; void main(){ float e=abs(dot(normalize(n),normalize(w-cameraPosition))); float near=smoothstep(.5,5.,distance(w,cameraPosition)); gl_FragColor=vec4(c*p*pow(e,2.5)*f*f*near,1.); }` })), lightBeam = glowCone(.35, 4.2, 48, 0xffdca0, .2);
-lightBeam.geometry.rotateX(Math.PI / 2); const shaft = glowCone(1.9, 3.4, 10.2, 0xffc59a, .8); shaft.position.copy(world.places.shaft); scene.add(shaft); const pool = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: shaft.material.uniforms, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 c; uniform float p; varying vec2 u; void main(){ gl_FragColor=vec4(c*p*.9*pow(max(0.,1.-length(u)),1.6),1.); }' })); pool.position.set(shaft.position.x, .04, shaft.position.z); scene.add(pool);
-const motes = dots(Array.from({ length: 50 }, () => { const a = Math.random() * 6.28, q = Math.random() * 2.2; return [1 + Math.cos(a) * q, .5 + Math.random() * 8.5, -66 + Math.sin(a) * q]; }), .06, 0xffe2c0);
-lightBeam.position.copy(world.places.beacon); scene.add(lightBeam); halos.material.opacity = .55;
-const flames = world.places.fires.flatMap(([x, y, z]) => [0xe8622a, 0xf59a35, 0xffd978].map((c, i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(.34 - i * .09, 1 - i * .24, 9).translate(0, .5 - i * .12, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, depthWrite: false })); m.position.set(x, y, z); m.renderOrder = i; scene.add(m); return m; }));
+// ---------- day and night, fire, fireflies ----------
+function setNight(on) { save.night = perks.night = on; scene.fog.color.copy(world.night(on)); stars.visible = on; }
+const bellMesh = merge([paint('grass', new THREE.CylinderGeometry(.16, .36, .55, 10, 1, true).translate(0, -.1, 0), 0x9a8450), paint('wet', S(1), 0x9a8450, at(0, .17, 0, .165, .1, .165)), paint('wet', S(1), 0x5a5040, at(0, -.36, 0, .08))]); bellMesh.position.copy(world.places.bell); scene.add(bellMesh); let ring = 0, bellNear = false;
+function ringBell() { if (ring > .5) return; ring = 2.5; sfx.bell(); setNight(!save.night); store(); say(save.night ? 'Night. Different fish are out now' : 'Day', 3.5); }
+const dots = (list, size, color) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size, color, fog: false })); scene.add(p); return p; };
+const [fx, fz, fr] = [63, 4, 18], flyHome = Array.from({ length: 90 }, (_, i) => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (i < 60 ? fr : 20), x = (i < 60 ? fx : 0) + Math.cos(a) * r, z = (i < 60 ? fz : 52) + Math.sin(a) * r; return [x, Math.max(0, ground(x, z)) + .5 + Math.random() * 1.8, z]; });
+const stars = dots(Array.from({ length: 420 }, () => { const a = Math.random() * 6.283, y = .1 + Math.random() * .88, r = Math.sqrt(1 - y * y); return [Math.cos(a) * r * 215, y * 215, Math.sin(a) * r * 215]; }), .9, 0xc8ccd8); stars.frustumCulled = false;
+const flies = dots(flyHome, .035, 0xc9cf7a); flies.frustumCulled = false;
+const flames = world.places.fires.flatMap(([x, y, z]) => [0xb5582a, 0xcf8a38, 0xe0c470].map((c, i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(.34 - i * .09, 1 - i * .24, 5).translate(0, .5 - i * .12, 0), new THREE.MeshBasicMaterial({ color: c, depthWrite: !i })); m.position.set(x, y, z); m.renderOrder = i; scene.add(m); return m; }));
 dress();
 // everything small that isn't part of the scenery, updated once a frame
 let beat = 0;
 function life(now, dt, look, side) {
   const H = player.head, hs = xr() ? player.hands.filter(h => h.last).map(h => h.last) : [hands[0].position, hands[1].position], touches = (p, r) => H.distanceTo(p) < r + .35 || hs.some(h => h.distanceTo(p) < r);
-  if (beat++ % 12 === 0) { world.lod(H); for (const b of buttons) b.visible = H.distanceTo(b.position) < 11; for (const s of world.signs) s.visible = H.distanceTo(s.position) < s.seen; for (const f of folk) f.m.visible = H.distanceTo(f.m.position) < 24; const mu = H.distanceTo(world.places.museumAt) < 17; for (const w of wallFish) { w.p.visible = mu; if (w.m) w.m.visible = mu; } bananas.forEach(b => b.visible = !b.got && H.distanceTo(b.position) < 55); shaft.visible = pool.visible = motes.visible = H.distanceTo(shaft.position) < 30; ambient(Math.max(0, 1 - H.distanceTo(tmp.set(0, 3, -22)) / 30), Math.max(0, 1 - (H.x + 60) / 45), save.night, now); }
+  if (beat++ % 12 === 0) { world.lod(H); for (const b of buttons) b.visible = H.distanceTo(b.position) < 11; for (const s of world.signs) s.visible = H.distanceTo(s.position) < s.seen; for (const f of folk) f.m.visible = H.distanceTo(f.m.position) < 24; const mu = H.distanceTo(world.places.museumAt) < 17; for (const w of wallFish) { w.p.visible = mu; if (w.m) w.m.visible = mu; } bananas.forEach(b => b.visible = !b.got && H.distanceTo(b.position) < 55); ambient(Math.max(0, 1 - H.distanceTo(tmp.set(0, 3, -22)) / 30), Math.max(0, 1 - (H.x + 60) / 45), save.night, now); }
   // poke buttons with either hand
   for (const b of buttons) { if (b.cool > 0) b.cool--; if (!xr() || !b.visible) continue; const c = Math.cos(b.rotation.y), s = Math.sin(b.rotation.y), n = hs.some(h => { const x = h.x - b.position.x, y = h.y - b.position.y, z = h.z - b.position.z; return Math.abs(x * c - z * s) < b.hw && Math.abs(y) < b.hh && Math.abs(x * s + z * c) < .15; }); if (n && !b.near && !(b.cool > 0) && !player.flight) { b.press(); buzz(0, .5, 40); buzz(1, .5, 40); } b.near = n; b.scale.setScalar(n ? .94 : 1); }
   // villagers turn to you and chat
   let t = null; for (const f of folk) { if (!f.m.visible) continue; const d = H.distanceTo(f.m.position); let y = f.yaw; if (d < 6) { y = Math.atan2(H.x - f.m.position.x, H.z - f.m.position.z); if (d < 3.6 && (!t || d < H.distanceTo(t.m.position))) t = f; } f.m.rotation.y += Math.atan2(Math.sin(y - f.m.rotation.y), Math.cos(y - f.m.rotation.y)) * Math.min(1, dt * 4); f.m.rotation.z = Math.sin(now * .002 + f.yaw) * .03; }
-  if (t !== talker || (t && (t.t -= dt) < 0)) { if (t) { if (t !== talker) sfx.chat(); t.t = 6; const s = t.lines[t.i++ % t.lines.length]; bubble.draw((x, w, h) => { card(x, 0, 0, w, h, '#f0e2c0f0'); write(x, t.name, w / 2, 42, 36, '#8a3f2c'); write(x, s, w / 2, 112, 40, '#3c2a1e', 670); }); } talker = t; }
+  if (t !== talker || (t && (t.t -= dt) < 0)) { if (t) { if (t !== talker) sfx.chat(); t.t = 6; const s = t.lines[t.i++ % t.lines.length]; bubble.draw((x, w, h) => { dark(x, w, h); blocky(x, t.name, w / 2, 14, 3, '#e0c060'); const l = wrap(s, 37); l.forEach((q, i) => blocky(x, q, w / 2, (l.length > 1 ? 60 : 76) + i * 36, 3, '#e6e0d0')); }); } talker = t; }
   // the sign floats between you and them, upright, square to your view, and never past the edge of it
   const yawL = Math.atan2(-look.x, -look.z); let off = 0; if (talker) { off = Math.atan2(H.x - talker.m.position.x, H.z - talker.m.position.z) - yawL; off = Math.atan2(Math.sin(off), Math.cos(off)); }
   const seen = !!talker && Math.abs(off) < 1.25; if (seen) { const lim = xr() ? .3 : Math.max(0, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) - .36), a = yawL + Math.max(-lim, Math.min(lim, off)), R = 1.7, y = H.y + Math.max(look.y * R - .25, Math.min(look.y * R + .42, .36)); tmp.set(H.x - Math.sin(a) * R, y, H.z - Math.cos(a) * R); bubble.position.lerp(tmp, bubble.visible && bubble.position.distanceTo(tmp) < 1.5 ? .2 : 1); bubble.rotation.set(0, yawL, 0); } bubble.visible = seen;
@@ -258,10 +248,10 @@ function life(now, dt, look, side) {
   // modes
   if (playing) modes.update(dt, H, hs); botMesh.forEach((m, i) => { const b = modes.bots[i]; m.visible = !!b; if (!b) return; m.position.copy(b.pos); m.position.y -= .36; m.rotation.y += Math.atan2(Math.sin(b.yaw - m.rotation.y), Math.cos(b.yaw - m.rotation.y)) * Math.min(1, dt * 10); m.rotation.x = b.out ? 0 : Math.min(.35, b.air * 1.2); const q = b.out ? 1 + Math.sin(now * .01 + i) * .06 : 1 + Math.min(.15, b.air * .4); m.scale.set(.85, .85 * q, .85); });
   const race = modes.name === 'race', put = (m, k) => { const r = RINGS[k]; m.visible = race && !!r; if (!m.visible) return; const a = RINGS[k - 1] || [0, 46]; m.position.set(r[0], ground(r[0], r[1]) + 1.25, r[1]); m.rotation.y = Math.atan2(r[0] - a[0], r[1] - a[1]); }; put(ringMesh, modes.ring); put(ringNext, modes.ring + 1); beam.visible = race; if (race) beam.position.copy(ringMesh.position); ringMesh.scale.setScalar(1 + Math.sin(now * .006) * .04);
-  const st = modes.status(), k = st ? st.join('|') : ''; board.visible = playing && !!st; if (st && k !== lastBoard) { lastBoard = k; board.draw((x, w, h) => { card(x, 0, 0, w, h, '#3c2f28d8'); write(x, st[0], w / 2, 62, 70, '#ffd98a', 770); write(x, st[1], w / 2, 142, 44, '#fff', 770); }); } if (st) { tmp.copy(H).addScaledVector(look, 1.5); tmp.y += .55; board.position.lerp(tmp, board.position.distanceTo(tmp) > 2 ? 1 : .12); board.lookAt(H); }
+  const st = modes.status(), k = st ? st.join('|') : ''; board.visible = playing && !!st; if (st && k !== lastBoard) { lastBoard = k; board.draw((x, w, h) => { dark(x, w, h); fitText(x, st[0], w / 2, 62, w - 40, 9, '#e0c060'); fitText(x, st[1], w / 2, 142, w - 40, 5, '#e6e0d0'); }); } if (st) { tmp.copy(H).addScaledVector(look, 1.5); tmp.y += .55; board.position.lerp(tmp, board.position.distanceTo(tmp) > 2 ? 1 : .12); board.lookAt(H); }
   // small moving lights
   const fp = flies.geometry.attributes.position; for (let i = 0; i < flyHome.length; i++) { const h = flyHome[i], a = now * .0005 + i * 1.7; fp.setXYZ(i, h[0] + Math.sin(a * 1.3) * .9, (i >= 60 && !save.night) || Math.hypot(h[0] - H.x, h[2] - H.z) < 2.6 ? -9 : h[1] + Math.sin(a * 2.1) * .4, h[2] + Math.cos(a) * .9); } fp.needsUpdate = true;
-  flames.forEach((m, i) => { m.scale.set(1 + Math.sin(now * .011 + i * 2) * .14, 1 + Math.sin(now * .017 + i) * .2, 1); m.rotation.y = now * .002 * (i + 1); }); lightBeam.rotation.y = now * .0004;
+  flames.forEach((m, i) => { m.scale.set(1 + Math.sin(now * .011 + i * 2) * .14, 1 + Math.sin(now * .017 + i) * .2, 1); m.rotation.y = now * .002 * (i + 1); });
   if (player.bounced) { sfx.boing(); buzz(0, .6, 60); buzz(1, .6, 60); }
 }
 
@@ -414,4 +404,4 @@ function frame(now, xf) {
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { pc, pcScreen, pcTouch, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, hemi, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { pc, pcScreen, pcTouch, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };

@@ -6,16 +6,16 @@ A VR fishing game for the Quest browser. You are a monkey, and you move by swing
 
 ## Places
 - **The lake**: dock, two frogs, waterfall and a secret pond
-- **Driftwood Village**: tackle shop, hat shop with a mirror, fish museum, game lodge, kitchen and bell tower
-- **Sunset Cove**: pier, shipwreck and lighthouse
-- **Mushroom Swamp**: bouncy mushrooms and Mama Moss's hut
-- **Crystal Cave**: a crystal you can climb, out through the roof
+- **Village**: tackle shop, hat shop with a mirror, fish museum, games house, kitchen and bell tower
+- **Cove**: pier, shipwreck and lighthouse
+- **Swamp**: bouncy mushrooms and a charm shop
+- **Cave**: a crystal you can climb, out through the roof
 
-## Game modes (start them in the Game Lodge)
+## Game modes (start them in the games house)
 Fishing derby, ring race, and two kinds of tag. Press B to stop a game.
 
-## The Driftbox
-A wooden computer in the Game Lodge. Press it with your hands to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. The ROOM and PLAYERS screens are there, but playing with friends is not connected yet.
+## The computer
+A wooden computer in the games house. Press it with your hands to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. The ROOM and PLAYERS screens are there, but playing with friends is not connected yet.
 
 ## Working on it
 - `npm ci` installs what it needs

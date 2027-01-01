@@ -1,4 +1,4 @@
-// Checks the Driftbox computer: every screen, every key, and that names, colors and settings are always safe.
+// Checks the computer: every screen, every key, and that names, colors and settings are always safe.
 import { Computer, W, H, TABS, FIRST, SECOND, CODE, randomName, goodName, nameText, goodFur, furFrom, furHex, goodSettings, snapAngle } from './src/computer.js';
 const ok = (n, c, d = '') => { console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : d); if (!c) process.exitCode = 1; };
 const log = [], make = () => new Computer({ name: [0, 0, 42], fur: furFrom(0xa8633f), set: goodSettings() }, w => log.push(w));
