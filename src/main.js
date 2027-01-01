@@ -95,10 +95,11 @@ const fishing = new Fishing((e, f) => {
   if (e === 'cast') sfx.cast(); if (e === 'plop') { sfx.plop(); say('Wait for a bite...', 2); } if (e === 'miss') say('Aim for the water!');
   if (e === 'bite') { sfx.bite(); buzz(1, 1, 300); say(xr() ? 'Bite! Yank the rod up!' : touch ? 'Bite! Tap the rod button!' : 'Bite! Click!', 1.8); } if (e === 'gone') say('It got away. Wait for another');
   if (e === 'hooked') { sfx.splash(); say(f.sly ? 'THE PHANTOM FLOUNDER! Hold on tight!' : f.pull ? `Something huge! Hold on to something!` : 'Hooked! Reel it in!'); }
-  if (e === 'fight') { say("It's fighting! Stop reeling!", 1.6); buzz(1, .7, 200); } if (e === 'calm') say('Reel!', 1.5);
+  if (e === 'fight') { say("It's fighting! Stop reeling!", 1.6); buzz(1, .7, 200); } if (e === 'calm') say(fishing.fish?.sly && fishing.left ? 'Reel in short tugs!' : 'Reel!', 1.5);
   if (e === 'warn') { sfx.warn(); buzz(0, 1, 500); buzz(1, 1, 500); say(xr() ? 'GRAB SOMETHING with your left hand!' : touch ? 'Press HOLD ON near a tree, rock or the dock!' : 'HOLD E next to a tree, rock or the dock!', 1.7); }
   if (e === 'surge') { sfx.splash(); say(player.holding ? "It's pulling! Keep holding on!" : 'It has got you!', 2.1); }
-  if (e === 'snap') { sfx.snap(); buzz(1, 1, 200); say('Snap! The line broke. Ease off when it fights'); } if (e === 'yanked') { sfx.splash(); say('Yanked into the lake! Hold on next time', 4); save.yanks++; pc.stale = true; badges(); store(); }
+  if (e === 'snap') { sfx.snap(); buzz(1, 1, 200); say(f?.sly ? 'Snap! This one needs short tugs, not one long pull' : 'Snap! The line broke. Ease off when it fights', 3); } if (e === 'yanked') { sfx.splash(); say('Yanked into the lake! Hold on next time', 4); save.yanks++; pc.stale = true; badges(); store(); }
+  if (e === 'tired') say(f ? `It is getting tired! ${f} more. Short tugs!` : 'It is worn out. Reel it in!', 2.5);
   if (e === 'far') say('Too far away. The line came loose'); if (e === 'in') say('Reeled in. Cast again!', 2); if (e === 'caught') land(f, 1);
 });
 

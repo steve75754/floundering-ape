@@ -27,7 +27,7 @@ export function pick(zone, rnd = Math.random) {
 const h = new V();
 export class Fishing {
   constructor(say) { this.say = say; this.bob = new V(); this.v = new V(); this.reset(); }
-  reset() { this.state = 'idle'; this.fish = null; this.tension = 0; this.surge = 0; this.phase = 'calm'; }
+  reset() { this.state = 'idle'; this.fish = null; this.tension = 0; this.surge = 0; this.phase = 'calm'; this.left = null; }
   cast(tip, v) { this.reset(); this.state = 'flying'; this.bob.copy(tip); this.v.copy(v); this.say('cast'); }
   strike() {
     if (this.state !== 'bite') return;
@@ -57,22 +57,24 @@ export class Fishing {
       }
       return null;
     }
-    const f = this.fish, P = rod.power;
+    const f = this.fish, P = rod.power; this.left ??= f.sly ? 3 : 0; // how many more times it must drag you before it is tired
+    const sly = f.sly && this.left > 0, worn = f.sly && !this.left, str = f.str * (worn ? .5 : 1);
     if (this.t <= 0) {
       if (this.phase === 'calm') {
-        if (f.pull && Math.random() < .7) { this.phase = 'warn'; this.t = f.sly ? 1.1 : 1.6; this.say('warn'); }
+        if (f.pull && !worn && Math.random() < .7) { this.phase = 'warn'; this.t = f.sly ? 1.1 : 1.6; this.say('warn'); }
         else { this.phase = 'fight'; this.t = 1 + Math.random() * 1.5; this.say('fight'); }
       } else if (this.phase === 'warn') { this.phase = 'surge'; this.t = 2.2; this.say('surge'); }
-      else { this.phase = 'calm'; this.t = f.sly ? 1.1 + Math.random() * .7 : 2 + Math.random() * 2; this.say('calm'); }
+      else { if (this.phase === 'surge' && this.left) { this.left--; this.say('tired', this.left); } else this.say('calm'); this.phase = 'calm'; this.t = sly ? 1.1 + Math.random() * .7 : 2 + Math.random() * 2; }
     }
     const wild = this.phase === 'fight' || this.phase === 'surge';
-    if (wild) { slide(-(reel ? 0 : .9 * f.str) * dt); this.tension += (reel ? .6 * f.str * (f.sly ? 2.7 : 1) / P : -.35) * dt; }
-    else { if (reel) slide(2.6 * P / Math.sqrt(f.str) * dt); this.tension += (f.sly && reel ? .62 / P : -.3) * dt; } // the flounder strains the line even when it rests
+    if (wild) { slide(-(reel ? 0 : .9 * str) * dt); this.tension += (reel ? .6 * f.str * (f.sly ? 2.7 : 1) / P : -.35) * dt; }
+    else { if (reel) slide(2.6 * P / Math.sqrt(str) * dt); this.tension += (sly && reel ? .62 / P : -.3) * dt; } // the flounder strains the line even when it rests
+    if (this.left && dist < 4.5) slide(-4 * dt); // not tired yet: it bolts when it sees you, so a short cast is no trick
     this.tension = Math.max(0, this.tension);
-    if (this.tension >= 1) { this.reset(); this.say('snap'); return null; }
+    if (this.tension >= 1) { this.reset(); this.say('snap', f); return null; }
     if (f.pull && inWater && this.phase === 'surge') { this.reset(); this.say('yanked'); return null; }
     if (dist > 36) { this.reset(); this.say('far'); return null; }
-    if (dist < 2.3) { this.reset(); this.say('caught', f); return null; }
+    if (dist < 2.3 && !this.left) { this.reset(); this.say('caught', f); return null; }
     return this.phase === 'surge' && !firm ? h.clone().multiplyScalar(-f.pull).setY(3) : null;
   }
 }
