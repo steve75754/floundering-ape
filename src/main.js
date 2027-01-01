@@ -51,8 +51,8 @@ function say(s, t = 3) { msg = s; msgT = t; }
 const info = panel(512, 400, .2);
 function drawInfo() {
   const v = save.bag.reduce((a, f) => a + f.value, 0), found = Object.keys(save.seen).length;
-  info.draw((x, w, h) => { dark(x, w, h); [[`${save.coins} COINS`, 24, 8], [`BAG: ${save.bag.length} FISH`, 112, 5], [`WORTH ${v}`, 166, 5], [RODS[save.rod].name, 224, 4], [`${found} OF ${FISH.length} KINDS FOUND`, 278, 4], ['A: PUT ROD AWAY', 340, 4]].forEach(([t, y, k], n) => blocky(x, t, w / 2, y, k, n ? '#d8d2c0' : '#e0c060')); });
-  $('stats').textContent = `${save.coins} coins · ${save.bag.length} fish in bag (${v}) · ${RODS[save.rod].name} · ${found}/${FISH.length} kinds`;
+  info.draw((x, w, h) => { dark(x, w, h); [[`${save.coins} FISH BITS`, 24, 8], [`BAG: ${save.bag.length} FISH`, 112, 5], [`WORTH ${v}`, 166, 5], [RODS[save.rod].name, 224, 4], [`${found} OF ${FISH.length} KINDS FOUND`, 278, 4], ['A: PUT ROD AWAY', 340, 4]].forEach(([t, y, k], n) => blocky(x, t, w / 2, y, Math.min(k, 496 / (t.length * 6) | 0), n ? '#d8d2c0' : '#e0c060')); });
+  $('stats').textContent = `${save.coins} fish bits · ${save.bag.length} fish in bag (${v}) · ${RODS[save.rod].name} · ${found}/${FISH.length} kinds`;
   buttons?.forEach(b => b.refresh()); museum?.();
 }
 let buttons, museum;
@@ -122,8 +122,8 @@ const bubbles = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new T
 
 const frogs = FROGS.map((p, i) => { const m = makeFrog(); m.position.copy(p).y -= .035; m.rotation.y = Math.PI + (i ? -.25 : .25); scene.add(m); return { m, y: m.position.y, t: 0, near: false, k: i ? 1.25 : 1 }; });
 function ribbit(f) { if (f.t > 0) return; f.t = .6; sfx.ribbit(f.k); say('Ribbit!', 1); }
-const pay = (cost, what) => { if (save.coins < cost) { say(`You need ${cost - save.coins} more coins`); sfx.no(); return false; } save.coins -= cost; sfx.win(); say(what, 3.5); return true; };
-function sell() { if (!save.bag.length) return say('Your bag is empty. Go catch something!'); const v = save.bag.reduce((a, f) => a + f.value, 0); save.coins += v; save.bag = []; sfx.coin(); say(`Sold! +${v} coins`); store(); }
+const pay = (cost, what) => { if (save.coins < cost) { say(`You need ${cost - save.coins} more fish bits`); sfx.no(); return false; } save.coins -= cost; sfx.win(); say(what, 3.5); return true; };
+function sell() { if (!save.bag.length) return say('Your bag is empty. Go catch something!'); const v = save.bag.reduce((a, f) => a + f.value, 0); save.coins += v; save.bag = []; sfx.coin(); say(`Sold! +${v} fish bits`); store(); }
 function upgrade() { const n = RODS[save.rod + 1]; if (!n) return say('You already have the best rod'); if (pay(n.cost, `${n.name}! Casts further, reels harder`)) { save.rod++; buildRod(); store(); } }
 
 // ---------- every button in the world ----------
@@ -135,21 +135,21 @@ const WHERE = { shallow: 'the lake', deep: 'the deep lake', falls: 'the waterfal
 const worth = () => save.bag.reduce((a, f) => a + f.value, 0), bananaN = world.places.bananas.length;
 function define(id) {
   const [k, x] = id.split(':'), red = [132, 96, 78], teal = [104, 112, 96], gold = [134, 116, 80], plum = [112, 98, 92], grey = [100, 94, 84];
-  if (k === 'sell') return [red, () => ['Sell fish', save.bag.length ? `+${worth()} coins` : 'bag is empty'], sell];
-  if (k === 'rod') return [teal, () => { const n = RODS[save.rod + 1]; return n ? [n.name, `${n.cost} coins`] : ['Best rod', 'you own it']; }, upgrade];
-  if (k === 'bait') return [gold, () => { const n = BAIT[save.bait]; return n ? [n[0], `${n[1]} coins`] : ['Best bait', 'you own it']; }, () => { const n = BAIT[save.bait]; if (!n) return say('You already have the best bait'); if (pay(n[1], `${n[0]}! Fish bite faster`)) { save.bait++; store(); } }];
-  if (k === 'bag') return [grey, () => [`${save.coins} coins`, `${save.bag.length} fish in bag`], () => say(`${save.coins} coins. ${save.bananas.length} of ${bananaN} golden bananas`)];
-  if (k === 'charm') return [plum, () => { const n = LUCK[save.luck]; return n ? [n[0], `${n[1]} coins`] : ['All charms', 'you own them']; }, () => { const n = LUCK[save.luck]; if (!n) return say('You have every charm'); if (pay(n[1], `${n[0]}! Rare fish will find you`)) { save.luck++; store(); } }];
-  if (k === 'hat') return [save.hat === x ? teal : plum, () => [HATN[x][0], save.hat === x ? 'wearing it' : save.hats.includes(x) ? 'put it on' : x === 'crown' ? `${save.bananas.length}/${bananaN} bananas` : `${HATN[x][1]} coins`], () => { if (!save.hats.includes(x)) { if (x === 'crown') { sfx.no(); return say(`Find all ${bananaN} golden bananas to earn the crown`); } if (!pay(HATN[x][1], `${HATN[x][0]}! Look in the mirror`)) return; save.hats.push(x); } save.hat = x; dress(); store(); }];
+  if (k === 'sell') return [red, () => ['Sell fish', save.bag.length ? `+${worth()} fish bits` : 'bag is empty'], sell];
+  if (k === 'rod') return [teal, () => { const n = RODS[save.rod + 1]; return n ? [n.name, `${n.cost} fish bits`] : ['Best rod', 'you own it']; }, upgrade];
+  if (k === 'bait') return [gold, () => { const n = BAIT[save.bait]; return n ? [n[0], `${n[1]} fish bits`] : ['Best bait', 'you own it']; }, () => { const n = BAIT[save.bait]; if (!n) return say('You already have the best bait'); if (pay(n[1], `${n[0]}! Fish bite faster`)) { save.bait++; store(); } }];
+  if (k === 'bag') return [grey, () => [`${save.coins} fish bits`, `${save.bag.length} fish in bag`], () => say(`${save.coins} fish bits. ${save.bananas.length} of ${bananaN} golden bananas`)];
+  if (k === 'charm') return [plum, () => { const n = LUCK[save.luck]; return n ? [n[0], `${n[1]} fish bits`] : ['All charms', 'you own them']; }, () => { const n = LUCK[save.luck]; if (!n) return say('You have every charm'); if (pay(n[1], `${n[0]}! Rare fish will find you`)) { save.luck++; store(); } }];
+  if (k === 'hat') return [save.hat === x ? teal : plum, () => [HATN[x][0], save.hat === x ? 'wearing it' : save.hats.includes(x) ? 'put it on' : x === 'crown' ? `${save.bananas.length}/${bananaN} bananas` : `${HATN[x][1]} fish bits`], () => { if (!save.hats.includes(x)) { if (x === 'crown') { sfx.no(); return say(`Find all ${bananaN} golden bananas to earn the crown`); } if (!pay(HATN[x][1], `${HATN[x][0]}! Look in the mirror`)) return; save.hats.push(x); } save.hat = x; dress(); store(); }];
   if (k === 'mode') return [x === 'stop' ? grey : { derby: teal, race: gold, hunt: red, run: plum }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? stopGame() : net.inside ? net.act('start', { m: x === 'derby' || x === 'race' ? x : 'tag' }) : modes.start(x)];
-  if (k === 'quest') return [gold, () => [`I need: ${save.quest.name}`, `pays ${save.quest.pay} coins`], () => say(`Look in ${WHERE[FISH.find(f => f.name === save.quest.name).zone]}`, 4)];
-  if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Thanks! +${save.quest.pay} coins`, 4); newQuest(); store(); }];
+  if (k === 'quest') return [gold, () => [`I need: ${save.quest.name}`, `${save.quest.pay} fish bits`], () => say(`Look in ${WHERE[FISH.find(f => f.name === save.quest.name).zone]}`, 4)];
+  if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Thanks! +${save.quest.pay} fish bits`, 4); newQuest(); store(); }];
   return [red, () => [FLY[x], 'launch!'], () => { const c = world.places.cannons[x]; player.launch(new V(c.x, ground(c.x, c.z) + .75, c.z), 3.2); fishing.reset(); sfx.boom(); buzz(0, 1, 300); buzz(1, 1, 300); say(`Off to ${FLY[x]}!`, 2); }];
 }
 const stall = [.5, -.5].map((o, i) => ({ id: i ? 'rod' : 'sell', x: SHOP.x + o, y: SHOP.y + .58, z: SHOP.z - .33, yaw: Math.PI, size: .75 }));
 buttons = [...stall, ...world.places.buttons].map(d => {
   const H = d.flat ? 38 : 46, b = plate(80, H, d.size, 3); b.position.set(d.x, d.y, d.z); b.rotation.y = d.yaw; b.hw = d.size / 2; b.hh = d.size * H / 160; scene.add(b); let last = ''; const act = define(d.id)[2]; b.id_ = d.id;
-  b.refresh = () => { const [c, t] = define(d.id), [p, q] = t(), k = c + p + q; if (k === last) return; last = k; const a = wrap(p, 13), l = [...a, ...wrap(q, 13)], g = l.length > 3 ? 10 : 12, y = (H - l.length * g) / 2 + 2 | 0; b.write(l.map((s, i) => [s, y + i * g, 1, i < a.length ? '#f0ead8' : '#e0c060']), c); };
+  b.refresh = () => { const [c, t] = define(d.id), [p, q] = t(), k = c + p + q; if (k === last) return; last = k; const a = wrap(p, 13), l = [...a, ...wrap(q, 13)], g = l.length > 4 ? 9 : l.length > 3 ? 10 : 12, y = (H - l.length * g) / 2 + 2 | 0; b.write(l.map((s, i) => [s, y + i * g, 1, i < a.length ? '#f0ead8' : '#e0c060']), c); };
   b.press = () => { act(); b.cool = 30; }; return b;
 });
 const nearButton = () => { const look = camera.getWorldDirection(new V()); let best = null, bs = .55; for (const b of buttons) { tmp.subVectors(b.position, player.head); const d = tmp.length(); if (d > 2.5) continue; const front = -(tmp.x * Math.sin(b.rotation.y) + tmp.z * Math.cos(b.rotation.y)); if (front < 0) continue; const s = tmp.divideScalar(d).dot(look); if (s > bs) { bs = s; best = b; } } return best; };
@@ -173,7 +173,7 @@ const bubble = panel(700, 140, 1); bubble.material.depthTest = false; bubble.ren
 // ---------- golden bananas ----------
 const banGeo = merge([paint('glow', tube([new V(-.16, .1, 0), new V(-.09, -.03, 0), new V(.03, -.06, 0), new V(.15, .04, 0)], [.018, .052, .055, .014], 10, 4), 0xf0b92e, null, { fade: 0, each: (c, x, y, z, a, b) => c.multiplyScalar(.75 + b * .3) }), paint('glow', S(1), 0x6a4a20, at(-.165, .11, 0, .02))]);
 const bananas = world.places.bananas.map((p, i) => { const m = banGeo.clone(); m.position.set(...p); m.scale.setScalar(1.25); m.got = save.bananas.includes(i); scene.add(m); return m; });
-function takeBanana(i) { bananas[i].got = true; bananas[i].visible = false; save.bananas.push(i); save.coins += 25; sfx.banana(); const n = save.bananas.length; if (n === bananaN) { save.hats.push('crown'); save.hat = 'crown'; dress(); say('You found every banana. You get the crown', 8); } else say(`Golden banana! ${n} of ${bananaN}. +25 coins`, 3.5); store(); }
+function takeBanana(i) { bananas[i].got = true; bananas[i].visible = false; save.bananas.push(i); save.coins += 25; sfx.banana(); const n = save.bananas.length; if (n === bananaN) { save.hats.push('crown'); save.hat = 'crown'; dress(); say('You found every banana. You get the crown', 8); } else say(`Golden banana! ${n} of ${bananaN}. +25 fish bits`, 3.5); store(); }
 
 // ---------- fish museum ----------
 const wallFish = []; museum = () => FISH.forEach((f, i) => {
@@ -205,7 +205,7 @@ const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JS
   if (e === 'night' && m !== save.night) { ring = 2.5; sfx.bell(); setNight(m); store(); }
   if (e === 'start') say(`${net.who(m.n)} started ${{ race: 'a race. First ring is by the village', tag: 'tag', derby: 'a fishing derby' }[m.m]}`, 5); if (e === 'go') { sfx.ring(); say('GO!', 1.5); } if (e === 'ring') sfx.ring();
   if (e === 'it') { sfx.warn(); buzz(0, 1, 300); buzz(1, 1, 300); say('You are it! Touch somebody', 3); } if (e === 'tag' && m.n !== net.n) { sfx.tag(); say(`${net.who(m.n)} is it`, 2); } if (e === 'out') say('You left the game');
-  if (e === 'end') { const i = m.rank.findIndex(q => q[0] === net.n), n = m.rank.length; if (i < 0 || n < 2) { if (i >= 0) say('Game over'); } else { const won = m.m === 'tag' ? (i < n - 1 ? 60 : 0) : m.m === 'race' && m.rank[i][1] === null || m.m === 'derby' && !m.rank[i][1] ? 0 : COINS[m.m][i] || 0; say(`You came number ${i + 1} of ${n}${won ? `. +${won} coins` : ''}`, 6); if (won) { save.coins += won; sfx.win(); store(); } } }
+  if (e === 'end') { const i = m.rank.findIndex(q => q[0] === net.n), n = m.rank.length; if (i < 0 || n < 2) { if (i >= 0) say('Game over'); } else { const won = m.m === 'tag' ? (i < n - 1 ? 60 : 0) : m.m === 'race' && m.rank[i][1] === null || m.m === 'derby' && !m.rank[i][1] ? 0 : COINS[m.m][i] || 0; say(`You came number ${i + 1} of ${n}${won ? `. +${won} fish bits` : ''}`, 6); if (won) { save.coins += won; sfx.win(); store(); } } }
   roomSync();
 } });
 // the server decides which given badges are yours
@@ -477,7 +477,7 @@ function frame(now, xf) {
   if (player.swimming !== wet) {
     wet = player.swimming; const w = wet ? waterAt(player.head) : null; if (w !== null && (shoved > 0 || lastFall > 2.5)) splashAt(player.head.clone().setY(w), shoved > 0 ? 1 : .5); else sfx.splash();
     // a few coins to say sorry, at most once a minute so nobody gets rich from it
-    if (wet && shoved > 0) { if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} shoved you in! Have ${SORRY} coins`, 4); sfx.win(); } else say(`${shover} shoved you in!`, 3); shoved = 0; }
+    if (wet && shoved > 0) { if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} shoved you in! Have ${SORRY} fish bits`, 4); sfx.win(); } else say(`${shover} shoved you in!`, 3); shoved = 0; }
   }
 
   // messages

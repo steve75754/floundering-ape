@@ -37,7 +37,7 @@ export class Modes {
     if (name === 'run') { this.say("Run! Don't let them tag you", 3); this.bots = [0, 1, 2].map(i => new Bot(['Tilly', 'Mango', 'Pip'][i], -3 + i * 3, 64, true)); }
   }
   stop(quiet) { if (this.name && !quiet) this.say('Game stopped'); this.name = null; this.bots = []; }
-  end(text, coins) { this.name = null; this.bots = []; this.say(text + (coins ? ` +${coins} coins` : ''), 6); if (coins) this.win(coins); this.sound(coins ? 'win' : 'snap'); }
+  end(text, coins) { this.name = null; this.bots = []; this.say(text + (coins ? ` +${coins} fish bits` : ''), 6); if (coins) this.win(coins); this.sound(coins ? 'win' : 'snap'); }
   record(k, v, low) { const b = this.best[k]; if (b === undefined || (low ? v < b : v > b)) { this.best[k] = v; return b !== undefined; } return false; }
   caught(f) { if (this.name === 'derby') this.score += f.value; }
   update(dt, head, hands) {
