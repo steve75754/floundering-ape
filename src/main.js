@@ -47,6 +47,8 @@ const dark = (x, w, h) => { x.fillStyle = '#26231d'; x.fillRect(0, 0, w, h); };
 function plate(w, h, size, rows, tone) { const m = panel(w, h, size); m.material.map.magFilter = THREE.NearestFilter; m.material.map.generateMipmaps = true; m.write = (l, c = tone) => m.draw(x => { boards(x, w, h, rows, c); l.forEach(([t, y, s = 1, c = '#1d1813']) => blocky(x, t, w / 2, y, s, c)); }); return m; }
 const toast = panel(1024, 256, .8); toast.material.depthTest = false; toast.renderOrder = 9; scene.add(toast);
 let msg = '', msgT = 0, lastToast = '';
+// long messages go on two lines, so they stay big enough to read
+function twoLines(s) { if (s.length < 41) return [s]; let best = 0; for (let i = 0; i < s.length; i++) if (s[i] === ' ' && Math.abs(i - s.length / 2) < Math.abs(best - s.length / 2)) best = i; return best ? [s.slice(0, best), s.slice(best + 1)] : [s]; }
 function say(s, t = 3) { msg = s; msgT = t; }
 const info = panel(512, 400, .2);
 function drawInfo() {
@@ -196,7 +198,7 @@ const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed 
 // ---------- playing together ----------
 const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge, hold: slapper ? slapper.kind : -1 }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
 // X takes the last fish out of your bag, to slap friends with. It goes back in the bag afterwards.
-let slapper = null, slapT = 0;
+let slapper = null, slapT = 0, keeperOw = 0;
 function slapAway() { if (!slapper) return; slapper.root.removeFromParent(); slapper.root.traverse(m => m.geometry?.dispose()); slapper = null; lookT = 1; }
 function slapOut() {
   if (slapper) { slapAway(); return say('Fish back in the bag', 1.5); } const f = save.bag.at(-1), kind = f ? FISH.findIndex(k => k.name === f.name) : -1; if (kind < 0) { sfx.no(); return say('Catch a fish first. Then you can slap with it'); }
@@ -506,7 +508,8 @@ function frame(now, xf) {
     f.t = Math.max(0, f.t - dt); const q = f.t ? Math.sin(f.t / .6 * Math.PI) : 0, b = Math.sin(now * .003 + i) * .02; f.m.position.y = f.y + q * .14; f.m.scale.set(1 - q * .1 + b, 1 + q * .25 + b, 1 - q * .1 + b);
   });
   life(now, dt, look, side); together(dt, look); runComputer(dt, now); comfort(dt, spin);
-  world.keeper.rotation.z = Math.sin(now * .002) * .04;
+  { const k = world.keeper; k.rotation.z = Math.sin(now * .002) * .04; if (keeperOw > 0) { keeperOw -= dt; k.rotation.y = keeperOw > 0 ? k.rotation.y + dt * 16 * keeperOw : Math.PI; }
+    else if (slapper && slapT <= 0 && playing && [.6, 1.15].some(y => slapper.hits(tmp.copy(k.position).setY(k.position.y + y)))) { slapT = 1; keeperOw = 1.2; sfx.slap(); buzz(1, 1, 150); say(['HEY! No refunds!', 'I BUY fish. I do not wear them!', 'That one is worth less now!'][Math.random() * 3 | 0], 2.5); } }
   shoved -= dt; sorry -= dt; splash.update(dt); myHat?.update(dt); lastFall = Math.max(-player.vel.y, lastFall - dt * 12);
   if (player.swimming !== wet) {
     wet = player.swimming; const w = wet ? waterAt(player.head) : null; if (w !== null && (shoved > 0 || lastFall > 2.5)) splashAt(player.head.clone().setY(w), shoved > 0 ? 1 : .5); else sfx.splash();
@@ -519,7 +522,7 @@ function frame(now, xf) {
   tmp.set(0, -1, 0).applyQuaternion(hands[0].quaternion); tmp2.subVectors(player.head, hands[0].position).normalize(); info.visible = xr() && hands[0].visible && player.head.distanceTo(pcScreen.position) > 1.8 && tmp.dot(tmp2) > (info.visible ? .1 : .25);
   if (info.visible) { info.position.copy(hands[0].position).addScaledVector(tmp, .07); info.position.y += .12; info.lookAt(player.head); }
   msgT -= dt; const ten = fl === 'hooked' ? Math.round(fishing.tension * 30) : -1, text = msgT > 0 ? msg : '', key = text + ten;
-  if (key !== lastToast) { lastToast = key; toast.draw((x, w) => { if (text) { const k = Math.max(2, Math.min(7, 980 / (text.length * 6) | 0)), W = text.length * 6 * k + 40; x.fillStyle = '#26231d'; x.fillRect(w / 2 - W / 2, 30, W, 7 * k + 36); blocky(x, text, w / 2, 48, k, '#e6e0d0'); } if (ten >= 0) { x.fillStyle = '#26231d'; x.fillRect(212, 145, 600, 56); x.fillStyle = ten > 20 ? '#b8382a' : ten > 11 ? '#c09a30' : '#5c8c3c'; x.fillRect(220, 153, Math.max(16, 584 * ten / 30), 40); blocky(x, 'LINE', w / 2, 163, 3, '#e6e0d0'); } }); }
+  if (key !== lastToast) { lastToast = key; toast.draw((x, w) => { if (text) { const L = twoLines(text), n = Math.max(...L.map(l => l.length)), k = Math.max(2, Math.min(L.length > 1 ? 4 : 7, 980 / (n * 6) | 0)), W = n * 6 * k + 40; x.fillStyle = '#26231d'; x.fillRect(w / 2 - W / 2, 30, W, (9 * L.length - 2) * k + 36); L.forEach((l, i) => blocky(x, l, w / 2, 48 + i * 9 * k, k, '#e6e0d0')); } if (ten >= 0) { x.fillStyle = '#26231d'; x.fillRect(212, 145, 600, 56); x.fillStyle = ten > 20 ? '#b8382a' : ten > 11 ? '#c09a30' : '#5c8c3c'; x.fillRect(220, 153, Math.max(16, 584 * ten / 30), 40); blocky(x, 'LINE', w / 2, 163, 3, '#e6e0d0'); } }); }
   toast.visible = playing && (!!text || ten >= 0); tmp.copy(player.head).addScaledVector(look, 1.3); tmp.y -= .32; toast.position.lerp(tmp, toast.position.distanceTo(tmp) > 2 ? 1 : .15); toast.lookAt(player.head); toast.scale.setScalar(xr() ? 1.35 : 1);
   if (pcUse) { toast.position.copy(player.head).addScaledVector(look, 1.3); toast.position.y += camera.aspect < 1 ? .66 : .8; for (const m of [...hands, ...arms, rod, bob, line]) m.visible = false; }
   renderer.render(scene, camera);
