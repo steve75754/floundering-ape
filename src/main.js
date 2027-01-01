@@ -351,8 +351,10 @@ function interact() {
 }
 // this is a VR game. Only the owner can play on a flat screen, for testing, and the server decides who that is
 async function flatCheck(saved) {
-  const k = ownerKey(); let yes = await net.isOwner(k); try { if (yes === null) yes = localStorage.getItem('ape-flat') === k && !!k; else if (yes) localStorage.setItem('ape-flat', k); else localStorage.removeItem('ape-flat'); } catch {}
-  $('play').hidden = !yes; if (saved) $('note').textContent = yes ? 'Owner key saved. You can play on this screen.' : k ? 'That owner key did not work.' : 'Owner key removed.'; else if (yes) $('note').textContent = 'Welcome back, owner.';
+  const k = ownerKey(); let yes = await net.isOwner(k); const sure = yes !== null; if (k !== ownerKey()) return; // a newer key was typed meanwhile
+  if (sure && save.owner !== yes) { save.owner = yes; gotBadges(); roomSync(); } // the LAKE OWNER badge, without joining a room first
+  try { if (yes === null) yes = localStorage.getItem('ape-flat') === k && !!k; else if (yes) localStorage.setItem('ape-flat', k); else localStorage.removeItem('ape-flat'); } catch {}
+  $('play').hidden = !yes; if (saved) $('note').textContent = !sure ? 'Could not reach the server. Check the internet and try again.' : yes ? 'Owner key works! The LAKE OWNER badge is on the computer, under BADGES.' : k ? 'That owner key did not work. Check every letter and try again.' : 'Owner key removed.'; else if (yes) $('note').textContent = 'Welcome back, owner.';
 }
 $('keep').onclick = () => { try { const k = $('key').value.trim(); k ? localStorage.setItem('ape-owner', k) : localStorage.removeItem('ape-owner'); $('key').value = ''; $('own').open = false; $('note').textContent = 'Checking...'; flatCheck(true); } catch {} };
 addEventListener('keydown', e => e.target === $('key') && e.stopImmediatePropagation(), true);

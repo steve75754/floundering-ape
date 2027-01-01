@@ -40,6 +40,7 @@ b.send({ t: 'block', tag: tag(b, a), on: true }); await until(() => !a.sees[b.n]
 { const bt = [tag(b, a)], id = b.id; b.leave(); await settle(); const b2 = await join(J, { id, blocks: bt }); await settle(); ok('still blocked after leaving and coming back', !a.sees[b2.n] && !!b2.sees[a.n]); b2.send({ t: 'block', tag: bt[0], on: false }); await settle(); ok('unblocking brings them back', !!a.sees[b2.n]); b2.leave(); }
 
 // VR only, except for the owner
+{ const ask = async key => (await fetch(base + 'owner', { method: 'POST', body: key, headers: { origin: GAME } })).text(); ok('capitals, spaces and dashes in the owner key are forgiven', await ask('Pretend-Owner key ') === 'yes' && await ask('PRETEND OWNER KEY') === 'yes' && await ask('pretend owner kee') === 'no' && await ask('pretendownerkey') === 'no' && await ask('') === 'no'); }
 { const ask = async (key, origin = GAME) => { const r = await fetch(base + 'owner', { method: 'POST', body: key, headers: { origin } }); return r.status + ' ' + await r.text(); }; ok('the owner key is checked for playing on a screen', await ask(KEY) === '200 yes' && await ask('a wrong owner key') === '200 no' && await ask('') === '200 no'); ok('only the game can ask', (await ask(KEY, 'https://evil.test')).startsWith('403'));
   const f = await join('make', { vr: false }); ok('no headset, no room', !f.in && f.why === 'YOU NEED A VR HEADSET'); const o = await join('make', { vr: false, key: KEY }); ok('the owner can join from a phone', o.in && o.owner); o.leave(); }
 

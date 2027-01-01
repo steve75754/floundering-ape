@@ -10,8 +10,10 @@ const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 const goodTag = t => typeof t === 'string' && /^[0-9a-f]{16}$/.test(t);
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(CODE))].map(b => KEYS[b & 15]).join('');
 
+// capital letters, and spaces in place of dashes, are easy to type by mistake in a headset
+const tidy = k => typeof k === 'string' ? k.trim().toLowerCase().replace(/[\s\u2010-\u2015_-]+/g, '-') : '';
 // is this the owner's secret key? A wrong guess costs a second
-const isOwner = async (key, env) => { const k = env.OWNER_KEY, yes = typeof key === 'string' && typeof k === 'string' && k.length >= 12 && await hash('k' + key) === await hash('k' + k); if (!yes) await new Promise(r => setTimeout(r, 1000)); return yes; };
+const isOwner = async (key, env) => { const k = tidy(env.OWNER_KEY); key = tidy(key); const yes = k.length >= 12 && await hash('k' + key) === await hash('k' + k); if (!yes) await new Promise(r => setTimeout(r, 1000)); return yes; };
 
 export default {
   async fetch(req, env) {
