@@ -187,7 +187,7 @@ const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed 
 
 // ---------- playing together ----------
 const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
-const friends = new Friends(scene, { hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
+const friends = new Friends(scene, { hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), rod: makeRod, bobber: makeBob, panel, floor: p => { focus(p); const y = player.floor(p); focus(player.head); return y; }, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
 const ownerKey = () => { try { return localStorage.getItem('ape-owner') || undefined; } catch {} };
 const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey(), vr: xr() }; }, on: (e, m) => {
   const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40] };
@@ -300,7 +300,7 @@ function life(now, dt, look, side) {
   const dn = (H.x - MIR.p.x) * MIR.n.x + (H.z - MIR.p.z) * MIR.n.z, on = dn > 0 && dn < 3.3 && Math.abs((H.x - MIR.p.x) * MIR.n.z - (H.z - MIR.p.z) * MIR.n.x) < 3; twin.visible = on; for (const m of [...twinHands, ...twinArms]) m.visible = on;
   if (on) {
     if (!twinHands.length) { twinHands = hands.map(h => { const c = h.clone(); scene.add(c); return c; }); twinArms = arms.map(h => { const c = h.clone(); scene.add(c); return c; }); }
-    const flip = (from, to) => to.copy(from).addScaledVector(MIR.n, -2 * ((from.x - MIR.p.x) * MIR.n.x + (from.z - MIR.p.z) * MIR.n.z)), fl = look.clone().addScaledVector(MIR.n, -2 * look.dot(MIR.n)); flip(H, twin.position); twin.position.y -= .93; twin.rotation.y = Math.atan2(fl.x, fl.z);
+    const flip = (from, to) => to.copy(from).addScaledVector(MIR.n, -2 * ((from.x - MIR.p.x) * MIR.n.x + (from.z - MIR.p.z) * MIR.n.z)), fl = look.clone().addScaledVector(MIR.n, -2 * look.dot(MIR.n)); flip(H, twin.position); { const y = player.floor(H), k = y === null ? 1 : Math.max(.6, Math.min(1, (H.y - y) / .93)); twin.scale.y += (k - twin.scale.y) * .15; twin.position.y -= .93 * twin.scale.y; } twin.rotation.y = Math.atan2(fl.x, fl.z);
     hands.forEach((h, i) => { flip(h.position, twinHands[i].position); const f = tmp.set(0, 0, -1).applyQuaternion(h.quaternion).clone(); f.addScaledVector(MIR.n, -2 * f.dot(MIR.n)); twinHands[i].lookAt(tmp2.copy(twinHands[i].position).sub(f)); const sh = flip(arms[i].position, twinArms[i].position).clone(), d = twinHands[i].position.clone().sub(sh), L = d.length(); twinArms[i].scale.set(1, L, 1); twinArms[i].quaternion.setFromUnitVectors(UP, d.divideScalar(L || 1)); });
   }
   // modes

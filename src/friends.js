@@ -21,7 +21,8 @@ export class Friends {
       const to = f.p.pose; f.root.visible = !!to && !hide(f.p); if (!f.root.visible) { f.now = null; continue; }
       const d = f.now ||= [...to], k = Math.hypot(d[0] - to[0], d[1] - to[1], d[2] - to[2]) > 8 ? 1 : 1 - Math.exp(-dt * 14), old = [5, 8].map(i => [d[i], d[i + 1], d[i + 2]]);
       for (const i of [0, 1, 2, 5, 6, 7, 8, 9, 10, 20, 21, 22]) d[i] += (to[i] - d[i]) * k; d[3] += Math.atan2(Math.sin(to[3] - d[3]), Math.cos(to[3] - d[3])) * k;
-      f.body.position.set(d[0], d[1] - .93, d[2]); f.body.rotation.y = d[3]; const sx = -Math.cos(d[3]), sz = Math.sin(d[3]), flags = to[19];
+      if ((f.look = (f.look || 0) - dt) <= 0) { f.look = .15; const y = this.parts.floor?.(a.set(d[0], d[1], d[2])); f.tall = y === null || y === undefined ? 1 : Math.max(.6, Math.min(1, (d[1] - y) / .93)); } // crouch, so feet stay on the floor
+      f.squat = f.squat === undefined ? f.tall : f.squat + (f.tall - f.squat) * Math.min(1, dt * 10); f.body.scale.y = f.squat; f.body.position.set(d[0], d[1] - .93 * f.squat, d[2]); f.body.rotation.y = d[3]; const sx = -Math.cos(d[3]), sz = Math.sin(d[3]), flags = to[19];
       f.hands.forEach((h, i) => {
         h.visible = f.arms[i].visible = !!(flags >> i & 1); h.position.set(d[5 + i * 3], d[6 + i * 3], d[7 + i * 3]); q.fromArray(to, 11 + i * 4); if (q.lengthSq() > .5) h.quaternion.slerp(q.normalize(), k);
         f.speed[i].set(h.position.x - old[i][0], h.position.y - old[i][1], h.position.z - old[i][2]).divideScalar(Math.max(dt, .004)); if (k === 1) f.speed[i].set(0, 0, 0);

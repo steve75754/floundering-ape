@@ -114,7 +114,7 @@ const MAXARM = 1.3, UP = new V(0, 1, 0);
 export class Mover {
   constructor() {
     this.pos = new V(); this.yaw = 0; this.vel = new V(); this.head = new V();
-    this.hands = [0, 1].map(() => ({ last: null, local: new V(), touch: false, held: false, speed: new V(), tap: 0 }));
+    this.hands = [0, 1].map(() => ({ last: null, local: new V(), touch: false, held: false, speed: new V(), tap: 0, sink: 0, push: 0, rel: new V() }));
     this.hist = []; this.pull = null; this.grounded = false; this.contact = false; this.swimming = false;
   }
   world(l, out) { return out.copy(l).applyAxisAngle(UP, this.yaw).add(this.pos); }
@@ -136,6 +136,17 @@ export class Mover {
     this.pos.add(h.sub(this.world(this.headLocal, new V())));
     for (const x of this.hands) { x.last = null; x.held = false; }
   }
+  // the floor under your body, if it is close, or null
+  floor(head) { const a = head.clone(), b = new V(); a.y -= .35; return sweep(a, new V(0, -.9, 0), .15, b) && hit.n.y > .6 ? b.y - .15 : null; }
+  // Arms that just hang down do not hold you up like stilts. Only a real push lifts you. `sink` is how far
+  // the resting hand is under the floor. Hands on something higher than your feet still lift you, so you can climb up.
+  rest(h, l, headL, head, cur, dt) {
+    const rel = l.clone().sub(headL), v = rel.clone().sub(h.last ? h.rel : rel).divideScalar(dt); h.rel.copy(rel);
+    const hanging = Math.hypot(rel.x, rel.z) < .36, fast = hanging ? -v.y : Math.max(-v.y, Math.hypot(v.x, v.z) * 1.3); h.push = fast > (hanging ? 2.6 : 1.6) ? .18 : h.push - dt;
+    const under = h.last ? Math.max(0, h.last.y - cur.y) : 0; h.sink = Math.min(h.sink, under);
+    if (h.push <= 0 && h.touch && !h.held && under > 0) { const f = this.floor(head); if (f !== null && Math.abs(h.last.y - HAND - f) < .2) h.sink = under; }
+    cur.y += h.sink;
+  }
   // headL: head position in the play space. handsL: two positions or null. grips: two booleans.
   update(dt, headL, handsL, grips) {
     this.headLocal = headL; this.bounced = false;
@@ -151,7 +162,8 @@ export class Mover {
       if (!l) { h.last = null; h.touch = h.held = false; return; }
       h.speed.subVectors(l, h.last ? h.local : l).divideScalar(dt).applyAxisAngle(UP, this.yaw);
       h.local.copy(l); this.handWorld(i, head, l, cur);
-      if (!h.last) h.last = cur.clone();
+      if (!h.last) { h.last = cur.clone(); h.sink = h.push = 0; h.rel.copy(l).sub(headL); }
+      this.rest(h, l, headL, head, cur, dt);
       if (!grips[i]) h.held = false;
       else if (!h.held) {            // squeeze near a tree, rock or plank to hold on to it
         for (const p of [h.last, cur]) if (query(p, true) < HAND + .1 && hit.s.grab) { h.held = true; h.s = hit.s; h.last.copy(p).addScaledVector(hit.n, HAND - hit.d); h.tap = 1; break; }
@@ -169,7 +181,7 @@ export class Mover {
     const use = held.length ? held : moves;
     if (use.length) {
       for (const m of use) this.pos.addScaledVector(m, 1 / use.length);
-      this.vel.set(0, 0, 0);
+      this.vel.set(0, !held.length && this.hands.every(h => !h.touch || h.sink > 0) ? Math.max(-1.5, Math.min(0, this.vel.y)) : 0, 0); // resting hands let you sink back down
     }
     if (this.deskHold) { this.pos.copy(start); this.vel.set(0, 0, 0); if (this.deskShape?.zip) { cur.copy(this.head); if (slide(this.deskShape, cur, dt)) this.pos.add(cur.sub(this.head)); } }
 
@@ -201,7 +213,7 @@ export class Mover {
     // put the visible hands where they can really be
     this.hands.forEach((h, i) => {
       if (!handsL[i] || h.held) return;
-      this.handWorld(i, head, handsL[i], cur);
+      this.handWorld(i, head, handsL[i], cur); cur.y += h.sink;
       delta.subVectors(cur, h.last);
       if (sweep(h.last, delta, HAND, res)) { if (!(hit.s && hit.s.slick && hit.n.y < .5)) h.touch = true; else { delta.subVectors(cur, res); delta.addScaledVector(hit.n, -delta.dot(hit.n)); sweep(res.clone(), delta, HAND, res); } }
       h.last.copy(res);

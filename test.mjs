@@ -59,3 +59,10 @@ for (const firm of [false, true]) { // a big one pulls, with and without holding
   const fl = FISH.find(f => f.sly), moss = FISH[5], a = RODS.map(r => rate(fl, r, .35)), b = RODS.map(r => rate(moss, r, .35));
   console.log('     landed within 90 s, by rod: flounder', a.join('/') + '%', ' Old Mossback', b.join('/') + '%');
   ok('flounder is harder than Old Mossback but possible', a[2] > 15 && a[2] < b[2] - 15 && a.every((x, i) => x <= b[i])); }
+{ // arms that hang down do not lift you, but a real push does
+  const up = rest(), down = [-.22, .22].map(x => new V(x, .68, -.1)), mix = (a, b, k) => a.map((v, i) => v.clone().lerp(b[i], Math.min(1, k))), eyes = m => m.head.y - ground(m.head.x, m.head.z);
+  const m = make(0, 2, 24); settle(m, 150, up); const a = eyes(m); let top = 0;
+  for (let i = 0; i < 220; i++) { m.update(dt, H, mix(up, down, i * dt / .5), [false, false]); top = Math.max(top, eyes(m)); }
+  ok('hanging arms do not lift you', top < a + .08 && Math.abs(eyes(m) - a) < .05, `${a.toFixed(2)} then ${top.toFixed(2)}`);
+  settle(m, 60, up); top = 0; for (let i = 0; i < 40; i++) { m.update(dt, H, mix(up, down, i * dt / .1), [false, false]); top = Math.max(top, eyes(m)); }
+  ok('a fast push still jumps', top > a + .4, top.toFixed(2)); }
