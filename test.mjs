@@ -1,0 +1,60 @@
+// Plays the game with pretend hands, without a headset. Run: npm test
+import { Vector3 as V, Scene } from 'three';
+import assert from 'assert';
+import { Mover, ground, waterAt, query, hit } from './src/physics.js';
+import { Fishing, FISH, RODS, LAIRS, lair, zoneOf, pick } from './src/fishing.js';
+import { buildWorld, BRANCH } from './src/world.js';
+buildWorld(new Scene());
+const dt = 1 / 72, H = new V(0, 1.5, 0), rest = () => [new V(-.25, 1.1, -.25), new V(.25, 1.1, -.25)];
+const make = (x, y, z) => { const m = new Mover(); m.pos.set(x, y - 1.5, z); m.head.set(x, y, z); return m; };
+const settle = (m, n = 150, l = rest(), g = [false, false]) => { for (let i = 0; i < n; i++) m.update(dt, H, l, g); return l; };
+const ok = (n, c, d = '') => { console.log(c ? 'ok  ' : 'FAIL', n, d); if (!c) process.exitCode = 1; };
+
+{ // run: both hands reach forward, press down, sweep back
+  const m = make(0, 2, 30); settle(m); const z = m.head.z;
+  ok('rests on the ground', Math.abs(m.head.y - ground(m.head.x, m.head.z) - .57) < .08, m.head.y.toFixed(2));
+  for (let i = 0; i < 72 * 3; i++) { const a = i / 72 * 2 * Math.PI * 1.5, y = 1.5 - .5 + Math.sin(a) * .25, zz = Math.cos(a) * .35; m.update(dt, H, [new V(-.25, y, zz), new V(.25, y, zz)], [false, false]); }
+  ok('arm swings move you', Math.hypot(m.head.z - z, m.head.x) > 3, 'moved ' + (m.head.z - z).toFixed(1) + ' m in 3 s'); }
+{ // jump: push down hard with both hands
+  const m = make(0, 2, 30); settle(m); let top = 0; const y0 = m.head.y;
+  for (let i = 0; i < 100; i++) { const y = Math.max(.75, 1.1 - i * dt * 5); m.update(dt, H, [new V(-.25, y, -.2), new V(.25, y, -.2)], [false, false]); top = Math.max(top, m.head.y - y0); }
+  ok('pushing down jumps', top > .6, top.toFixed(2) + ' m'); }
+// climb the handholds hand over hand, up to the secret pond
+const holds = []; for (let i = 0, y = 1.5; y < 8.9; i++, y += .85 + i * .035) holds.push(new V(6.3 + (i % 2 ? .42 : -.42) + Math.sin(i * 2) * .15, y, -22.95));
+{ const m = make(6.3, 1.5, -22.6); const hold = [false, false]; let hands = rest();
+  m.update(dt, H, hands, hold);
+  const go = (i, target, n) => { for (let k = 0; k < n; k++) { const l = target.clone().sub(m.head); l.clampLength(0, .75).add(H); hands[i].lerp(l, .25); m.update(dt, H, hands, hold); } };
+  let good = true;
+  for (let i = 0; i < holds.length; i++) { const a = i % 2, b = 1 - a, t = holds[i].clone().add(new V(0, 0, .22));
+    if (hold[b]) for (let k = 0; k < 40; k++) { hands[b].lerp(m.hands[b].last.clone().sub(new V((6.3 + holds[i].x) / 2, holds[i - 1].y + .4, -22.5)).clampLength(0, .75).add(H), .15); m.update(dt, H, hands, hold); } // pull up
+    hold[a] = false; go(a, t, 40); hold[a] = true; go(a, t, 2); if (!m.hands[a].held) { good = false; console.log('  missed hold', i, m.head.toArray().map(x => +x.toFixed(2)), 'hand', m.hands[a].last.distanceTo(t).toFixed(2)); break; }
+    hold[b] = false; }
+  ok('handholds can be climbed', good && m.head.y > 7.5, 'head at ' + m.head.y.toFixed(2)); }
+{ // the cliff itself is too slippery
+  const m = make(8.7, 1.5, -22.4); let top = 0;
+  for (let i = 0; i < 400; i++) { const a = i * .15; m.update(dt, H, [0, 1].map(k => new V(k ? .2 : -.2, 1.5 + Math.sin(a + k * 3) * .5, -.55 - Math.cos(a + k * 3) * .15)), [true, true]); top = Math.max(top, m.head.y); }
+  ok('bare cliff cannot be climbed', top < 3, top.toFixed(2)); }
+{ // hang from the branch with one hand, reach fish with the other, without swimming
+  const m = make(BRANCH.x, 1.0, .3), l = [new V(-.15, 1.9, -.3), new V(.2, 1, -.1)];
+  for (let k = 0; k < 30; k++) { l[0].lerp(new V(BRANCH.x, 1.25, .1).sub(m.head).clampLength(0, .75).add(H), .5); m.update(dt, H, l, [true, false]); if (m.hands[0].held) break; }
+  const held = m.hands[0].held; for (let i = 0; i < 60; i++) { l[0].lerp(new V(-.15, 2.05, -.05), .1); l[1].lerp(new V(.2, .75, -.1), .1); m.update(dt, H, l, [true, false]); }
+  ok('one hand hangs, the other reaches the water', held && m.hands[0].held && m.hands[1].last.y < .05, `head ${m.head.y.toFixed(2)}, hand ${m.hands[1].last.y.toFixed(2)}`); }
+{ // swimming: floats, strokes move you
+  const m = make(5, .5, 3); settle(m, 300); ok('floats', m.swimming && m.head.y > .15 && m.head.y < .6, m.head.y.toFixed(2)); const z = m.head.z;
+  for (let i = 0; i < 216; i++) { const a = i / 72 * 6.28, l = [-.3, .3].map(x => new V(x, 1.2 + Math.sin(a) * .35, Math.cos(a) * .4)); m.update(dt, H, l, [false, false]); } ok('strokes swim', z - m.head.z > .8, (z - m.head.z).toFixed(2) + ' m'); }
+for (const firm of [false, true]) { // a big one pulls, with and without holding on to a dock post
+  const m = make(1.1, 1.3, 8.9), l = rest(); settle(m, 100, l); const post = new V(1.45, .8, 8.3);
+  if (firm) for (let k = 0; k < 60; k++) { l[0].lerp(post.clone().sub(m.head).clampLength(0, .8).add(H), .3); m.update(dt, H, l, [true, false]); }
+  const log = [], f = new Fishing(e => log.push(e)); f.state = 'hooked'; f.fish = { ...FISH[5], kg: 50 }; f.phase = 'surge'; f.t = 2.2; f.bob.set(1, 0, 0); const at = m.head.clone();
+  for (let i = 0; i < 150; i++) { m.pull = f.update(dt, m.head, false, m.holding, RODS[0], m.swimming); m.update(dt, H, l, [firm, false]); }
+  ok(firm ? 'holding the post keeps you on the dock' : 'not holding gets you yanked in', firm ? m.hands[0].held && m.head.distanceTo(at) < .05 && !log.includes('yanked') : log.includes('yanked'), `moved ${m.head.distanceTo(at).toFixed(2)} ${log}`); }
+{ // every fish can be landed by easing off, and big ones snap if you never ease off
+  let out = {}; for (const f0 of FISH.filter(f => !f.sly)) { let won = 0; for (let n = 0; n < 40; n++) { let r = ''; const f = new Fishing(e => { if (/caught|snap|far|yanked/.test(e)) r = e; }); const pond = f0.zone === 'pond'; f.state = 'hooked'; f.fish = { ...f0, kg: 1 }; f.t = 1.5; f.bob.set(0, pond ? 8.7 : 0, pond ? -36 : 0); const tip = new V(0, pond ? 10 : 1.5, pond ? -28 : 9); let t = 0; while (!r && (t += dt) < 180) f.update(dt, tip, f.phase === 'calm' || f.phase === 'warn', true, RODS[0], false); won += r === 'caught'; } out[f0.name] = won; }
+  ok('all fish can be landed', Object.values(out).every(x => x > 35), JSON.stringify(out)); }
+{ // the flounder: hidden in deep water, and the hardest to land, for a player who reacts in 0.35 s
+  ok('flounder lairs are under water', LAIRS.every(l => ground(l.x, l.z) < -1.2), LAIRS.map(l => ground(l.x, l.z).toFixed(1)).join());
+  ok('flounder bites at its lair', pick(zoneOf(lair)).sly === true);
+  const rate = (f0, rod, lag) => { let won = 0; for (let n = 0; n < 200; n++) { let r = ''; const f = new Fishing(e => { if (/caught|snap|far|yanked/.test(e)) r = e; }); f.state = 'hooked'; f.fish = { ...f0, kg: 1 }; f.t = 1.5; f.bob.set(0, 0, -1); const tip = new V(0, 1.5, 9); let t = 0, seen = []; while (!r && (t += dt) < 90) { seen.push(f.phase); const p = seen[Math.max(0, seen.length - 1 - Math.round(lag / dt))]; f.update(dt, tip, p === 'calm' || p === 'warn', true, rod, false); } won += r === 'caught'; } return won / 2; };
+  const fl = FISH.find(f => f.sly), moss = FISH[5], a = RODS.map(r => rate(fl, r, .35)), b = RODS.map(r => rate(moss, r, .35));
+  console.log('     landed within 90 s, by rod: flounder', a.join('/') + '%', ' Old Mossback', b.join('/') + '%');
+  ok('flounder is harder than Old Mossback but possible', a[2] > 15 && a[2] < b[2] - 15 && a.every((x, i) => x <= b[i])); }

@@ -1,0 +1,19 @@
+{
+  "name": "floundering-ape",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "node build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "iwer": "^2.10.0",
+    "three": "^0.188.0"
+  },
+  "type": "module"
+}
