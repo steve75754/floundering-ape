@@ -4,6 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, capsule, ball, ground, shore, inPond, POND, ARENA, CRATER, LAND, seaAt } from './physics.js';
 import { buildRegions, PLACES, PATHS } from './regions.js';
 import { BOSSHATS } from './extras.js';
+import { shovelParts } from './bait.js';
 import { buildLands } from './lands.js';
 import { S, NIGHT, mergeChunks, HAZE, MAT, time, at, paint, merge, tube, texture, rnd, noise, noise3, fbm, mix, step, clamp, look } from './surfaces.js';
 import { T2, MAT2, SKY2, LUM, light } from './retro.js';
@@ -65,7 +66,7 @@ function face(lite) {
   g.computeVertexNormals(); return paint('r_face', g, 0xffffff, null, { fade: 0 });
 }
 export const SEAT = .1; // no feet: the belly starts this far up, so anybody who stands still is put this much lower
-export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, arms = true } = {}) {
+export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, arms = true, shovel = false } = {}) {
   const l = [], s = (k, c, x, y, z, a, b = a, d = a) => l.push(paint(k, S(a > .1 && !lite ? 3 : a > .1 ? 2 : lite ? 1 : 2), c, at(x, y, z, a, b, d)));
   s('fur', FUR, 0, .42, 0, .24, .32, .2); s('fur', CREAM, 0, .4, .09, .17, .24, .14); s('fur', FUR, 0, .9, 0, .25, .23, .22);
   l.push(face(lite));
@@ -73,6 +74,7 @@ export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, a
     if (arms) l.push(paint('fur', tube([v3(k * .19, .62, 0), v3(k * .33, .5, .04), v3(k * .37, .36, .15)], [.1, .092, .08], 9), FUR)); if (arms) s('skin', CREAM, k * .37, .33, .16, .08);
   }
   l.push(tail(v3(0, .2, -.18), 1, FUR), ...HATS[hat]().map(g => g.applyMatrix4(at(0, .9, 0))));
+  if (shovel) l.push(...shovelParts(at(.02, .58, -.24, 1, 1, 1, Math.PI / 2, .5)));
   return merge(l);
 }
 export function tail(o, k, FUR = 0xa8633f) { const p = []; for (let i = 0; i < 9; i++) { const t = i / 8, a = t * 6; p.push(v3(o.x + .2 * t * k, o.y + t * .5 + Math.sin(a) * .1, o.z - (Math.sin(t * 3) * .24 + (1 - Math.cos(a)) * .05) * k)); } const c = new THREE.Color(CREAM); let n = 0; return paint('fur', tube(p, [.05, .045, .03], 7, 3, 0), FUR, null, { each: (q, x, y, z, a, b, d, i) => { if (((i / 8 | 0) / 3 | 0) % 2) q.copy(c).multiplyScalar(.85); } }); }
