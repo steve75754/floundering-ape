@@ -60,3 +60,18 @@ export function lake() {
   }
   return l.sort((a, b) => a[1] - b[1]);
 }
+
+// ---------- the other lake song ----------
+// A piano alone at the water, in F. Cozy and a little bit sad. It takes turns with the guitar, and it also ends with some bars of nothing
+export const PIANO = { BEAT: 60 / 66, BARS: 46, REST: 7, get SONG() { return this.BARS * 4 * this.BEAT; }, LEAD: 0 };
+const P_A = [[41, 57, 60, 64], [45, 55, 60, 64], [38, 53, 57, 64], [40, 55, 60, 62]], P_B = [[46, 53, 57, 62], [45, 53, 60, 65], [43, 53, 58, 62], [36, 55, 60, 65]];
+const SIGH = [[1, 3, 72], [4.5, 1, 76], [5.5, 2.5, 74], [9, 1.5, 69], [10.5, 1.5, 72], [12.5, 3.5, 67]], ASK = [[0, 1.5, 77], [1.5, 2.5, 76], [5, 1, 72], [6, 2, 74], [8.5, 1.5, 70], [10, 2, 74], [12, 4, 72]], REPLY = [[1, 2, 79], [3, 1, 77], [4.5, 3.5, 76], [9, 1, 74], [10, 1, 76], [11, 1, 72], [12.5, 3.5, 71]];
+export function piano() {
+  const l = [], add = (...n) => l.push(n), last = PIANO.BARS - PIANO.REST; let s = 11; const soft = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const hand = (t, c, full) => { add('piano', t + soft() * .03, 6, c[0], .55); if (full) add('piano', t + 1 + soft() * .04, 5, c[1], .34); add('piano', t + 1.5 + soft() * .04, 5, c[2], .36); add('piano', t + 2.5 + soft() * .05, 4, c[3], .3); if (full) add('piano', t + 3.25 + soft() * .04, 4, c[2], .24); }, sing = (b, m, v, up = 0) => m.forEach(([o, n, p]) => add('piano', b * 4 + o + soft() * .04, n + 2.5, p + up, v * 1.45 * (.88 + soft() * .2)));
+  for (let b = 0; b < last; b++) { const t = b * 4, sad = (b >= 14 && b < 22) || (b >= 30 && b < 34), c = sad ? P_B[(b - 14) % 4] : P_A[(b + 2) % 4];
+    if (b === last - 1) { [41, 48, 57, 64, 67].forEach((n, i) => add('piano', t + i * .22, 8, n, .42)); break; } if (b < 2) { add('piano', t, 7, b ? 76 : 72, .65); add('piano', t + 2, 6, b ? 72 : 79, .5); continue; } // c is set up so that the first full bar is the home chord
+    hand(t, c, b >= 6 && b < last - 4); if (b >= 6 && b % 2 === 0 && b < last - 3) { const d = sad ? P_B[(b - 13) % 4] : P_A[(b + 3) % 4]; for (const k of [1, 2]) { add('pad', t, 4.3, c[k], .55); add('pad', t + 4, 4.3, d[k], .55); } }
+    if ([6, 10, 26].includes(b)) sing(b, SIGH, .62); if (b === 14) sing(b, ASK, .62); if (b === 18) sing(b, ASK, .66, 0); if (b === 22) sing(b, REPLY, .6); if (b === 30) sing(b, ASK, .55); if (b === 26 || b === 30) for (const o of [2, 9.5]) add('bell', t + o, 4, b === 26 ? 88 : 86, .22); if (b === 34) sing(b, SIGH.slice(0, 4), .45); }
+  return l.sort((a, b) => a[1] - b[1]);
+}

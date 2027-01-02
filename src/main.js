@@ -15,8 +15,8 @@ import { UPPER, FORE, joint, bend } from './arms.js';
 import { Splash, Hat, HeldFish, SLAP } from './shove.js';
 import { Arena, SPOT, RATE } from './boss.js';
 import { BossShow, makeGun, Nuke } from './bossart.js';
-import { LEAD, SMALL, LAKE } from './music.js';
-import { sfx, wake, ambient, volume, music, loadSong, playing as tune } from './sound.js';
+import { LEAD, SMALL, LAKE, PIANO } from './music.js';
+import { sfx, wake, ambient, volume, music, loadSong, dropSong, playing as tune } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
 const V = THREE.Vector3, $ = id => document.getElementById(id);
 
@@ -242,11 +242,13 @@ if (net.ready) pc.online = (what, d) => {
 
 // ---------- boss fights ----------
 // Alone, your own game runs the fight. In a room the server does, so that everybody fights the same boss.
-const host = new BossHost(), show = new BossShow(scene), nuke = new Nuke(scene), BK = world.places.bunker, beacon = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: .6, depthWrite: false, fog: false, side: THREE.DoubleSide })); beacon.position.set(BK.x, BK.y + BK.h + .5, BK.z); beacon.scale.set(1.6, 1, 1.6); beacon.visible = false; scene.add(beacon); let letGo = false, gloom = 0, gloomAt = 0, said = 0; const cooked = new Set(); let song = null, lakeAt = -1, lakeOn = false;
+const host = new BossHost(), show = new BossShow(scene), nuke = new Nuke(scene), BK = world.places.bunker, beacon = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: .6, depthWrite: false, fog: false, side: THREE.DoubleSide })); beacon.position.set(BK.x, BK.y + BK.h + .5, BK.z); beacon.scale.set(1.6, 1, 1.6); beacon.visible = false; scene.add(beacon); let letGo = false, gloom = 0, gloomAt = 0, said = 0; const cooked = new Set(); let song = null, lakeAt = null, lakeOn = false;
 // the song of a fight. s: seconds since the boss came up
-function bossSong(name, s, lead, on) { on = on && playing && save.set.music && s > -lead; if (playing && save.set.music && !cooked.has(name)) { cooked.add(name); loadSong(name); } if (on) song = [name, s + lead, lead]; }
+function bossSong(name, s, lead, on) { on = on && playing && save.set.music && s > -lead; if (playing && save.set.music) need(name); if (on) song = [name, s + lead, lead]; }
 // by the lake, when nothing else is going on. It goes on where it was if you were away for a bit
-function lakeSong(now) { const d = Math.hypot(player.head.x, player.head.z - 20), f = host.fight, t = clock(), busy = f && t > f.start - 15e3 && (!f.won || f.kind === BIG) || net.game?.mine && net.game.m !== 'derby' || modes.name && modes.name !== 'derby'; lakeOn = d < (lakeOn ? 72 : 64) && !busy; if (lakeOn && playing && save.set.music) { if (lakeAt < 0) lakeAt = now; if (!cooked.has('lake')) { cooked.add('lake'); loadSong('lake'); } song = ['lake', (now - lakeAt) / 1000, 0]; } }
+function lakeSong(now) { const d = Math.hypot(player.head.x, player.head.z - 20), f = host.fight, t = clock(), busy = f && t > f.start - 15e3 && (!f.won || f.kind === BIG) || net.game?.mine && net.game.m !== 'derby' || modes.name && modes.name !== 'derby'; lakeOn = d < (lakeOn ? 72 : 64) && !busy; if (lakeOn && playing && save.set.music) { lakeAt ??= now; const q = (now - lakeAt) / 1000 % (LAKE.SONG + PIANO.SONG), second = q >= LAKE.SONG, name = second ? 'piano' : 'lake', from = second ? q - LAKE.SONG : q, soon = from > (second ? PIANO : LAKE).SONG - 15; need(name); if (soon) need(second ? 'lake' : 'piano'); else forget(second ? 'lake' : 'piano'); song = [name, from, 0]; } }
+// songs are loaded when they are about to be needed, and let go afterwards
+function need(name) { if (!cooked.has(name)) { cooked.add(name); loadSong(name); } } function forget(name) { if (cooked.delete(name)) dropSong(name); }
 let clockOff = 0, gun = null, gunT = 0, jam = 0, kick = 0, bossOn = false, bossId = null, wonT = 0, told = 0, points = 0, sendT = 0, dark1 = 0;
 const clock = () => Date.now() + clockOff, meN = () => net.inside ? net.n : 0, armed = () => !!host.fight && !host.fight.won && host.fight.by[meN()] !== undefined && clock() < host.fight.start + lasts(host.fight.kind);
 const bossAct = (what, p, big) => net.inside ? net.act('boss', { do: what, p, big }) : host.act(0, { do: what, p, big }, clock(), save.owner);
@@ -528,7 +530,7 @@ function frame(now, xf) {
     if (!slapper.loan && !save.bag.some(f => f.name === slapper.name)) slapAway(); else { slapper.update(dt, hands[1].position, hands[1].quaternion, hands[1].visible && playing, player.head); slapT -= dt; if (player.flight) slapper.v.set(0, 0, 0); } }
   body.position.copy(player.head); body.rotation.y = Math.atan2(-flat.x, -flat.z);
 
-  song = null; boss(dt, now, look, trig); if (!song) lakeSong(now); music(song?.[0], song?.[1], !!song, song?.[2]); if (!trig) letGo = false; if (letGo) trig = was.trig = false; // still holding the trigger from the fight: that is not a cast
+  song = null; boss(dt, now, look, trig); if (!host.fight && cooked.size) { forget('big'); forget('small'); } if (!song) lakeSong(now); music(song?.[0], song?.[1], !!song, song?.[2]); if (!trig) letGo = false; if (letGo) trig = was.trig = false; // still holding the trigger from the fight: that is not a cast
 
   // rod and line
   rod.visible = rodOut && hands[1].visible; rod.position.copy(hands[1].position); aimQ.copy(hands[1].quaternion).multiply(tilt); rod.quaternion.copy(aimQ);
@@ -595,4 +597,4 @@ function frame(now, xf) {
   renderer.render(scene, camera);
 }
 scene.add(info); drawInfo(); setNight(save.night); renderer.setAnimationLoop(frame); $('play').disabled = false;
-window.game = { nuke, inBunker, tune, get gloom() { return gloom; }, bigStatus, host, arena, show, clock, boss: bossAct, bossJoin, get gun() { return gun; }, bossStatus, hgt: ground, splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, slapOut, get slapper() { return slapper; }, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
+window.game = { lakeSkip: s => lakeAt -= s * 1000, cooked, nuke, inBunker, tune, get gloom() { return gloom; }, bigStatus, host, arena, show, clock, boss: bossAct, bossJoin, get gun() { return gun; }, bossStatus, hgt: ground, splash, splashAt, get myHat() { return myHat; }, net, friends, pc, pcScreen, pcTouch, pcTap, get pcUse() { return pcUse; }, pcLook, edge, doll: () => doll, arms, hands, setPitch: p => pitch = p, info, lair, btnY: SHOP.y + .58, buttons, modes, world, folk, bananas, setNight, ringBell, tipV, get dbg() { return { trig: was.trig, rodOut, playing, msg, grip: was.grip.join() }; }, player, fishing, save, slapOut, get slapper() { return slapper; }, swimmers, frogs, scene, camera, renderer, say, land, sell, upgrade };
