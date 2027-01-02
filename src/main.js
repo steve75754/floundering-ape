@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Mover, ground, query, hit, focus, waterAt } from './physics.js';
 import { Fishing, FISH, RODS, pick, lair, moveLair, perks } from './fishing.js';
 import { Modes, RINGS, MEDALS } from './modes.js';
-import { buildWorld, makeFrog, makeFish, makeMonkey, makeHat, tail, FROGS, SHOP, BRANCH, FUR, CREAM } from './world.js';
+import { buildWorld, makeFrog, makeFish, makeMonkey, makeHat, tail, FROGS, SHOP, BRANCH, FUR, CREAM, SEAT } from './world.js';
 import { S, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
 import { ruleLines, wrap } from './rules.js';
 import { blocky, boards, fit as fitText } from './retro.js';
@@ -174,7 +174,7 @@ const TALK = {
   pebble: [0x6f7a5a, 'wizard', 'Explorer', ['Four marks in the temple. One right order.', 'The dead know the order. Look behind them.', 'There is a room with no door.']],
   coco: [0x9a7048, 'straw', 'Castaway', ['I buried it. Then I forgot where.', 'X marks something. Hit it hard, three times.', 'No, I do not want to be rescued.']],
 };
-const folk = world.places.folk.map(f => { const [fur, hat, name, lines] = TALK[f.who], m = makeMonkey({ fur, hat, lite: true }); m.scale.setScalar(1.05); m.position.set(f.x, f.y, f.z); m.rotation.y = f.yaw; scene.add(m); return { m, name, lines, y: f.y, ow: 0, yaw: f.yaw, i: 0, t: 0 }; });
+const folk = world.places.folk.map(f => { const [fur, hat, name, lines] = TALK[f.who], m = makeMonkey({ fur, hat, lite: true }); m.scale.setScalar(1.05); m.position.set(f.x, f.y - SEAT * 1.05, f.z); m.rotation.y = f.yaw; scene.add(m); return { m, name, lines, y: m.position.y, ow: 0, yaw: f.yaw, i: 0, t: 0 }; });
 const bubble = panel(700, 140, 1); bubble.material.depthTest = false; bubble.renderOrder = 8; bubble.visible = false; scene.add(bubble); let talker = null;
 
 // ---------- golden bananas ----------
@@ -281,7 +281,7 @@ function comfort(dt, turning) { const q = save.set, u = edge.material.uniforms, 
 
 // ---------- the magic mirror: really a second monkey in a hidden room, copying you ----------
 let twin, twinHands = [], twinArms = []; const MIR = world.places.mirror;
-function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); pinUp(); myHat?.root.removeFromParent(); myHat = save.hat === 'none' ? null : new Hat(makeHat(save.hat), spots); if (myHat) scene.add(myHat.root); }
+function dress() { twin?.removeFromParent(); twin = makeMonkey({ hat: save.hat, arms: false }); twin.visible = false; scene.add(twin); doll?.removeFromParent(); doll = makeMonkey({ hat: save.hat }); doll.position.copy(PC.doll); doll.position.y -= SEAT; doll.rotation.y = PC.dollYaw; doll.visible = false; scene.add(doll); recolor(); pinUp(); myHat?.root.removeFromParent(); myHat = save.hat === 'none' ? null : new Hat(makeHat(save.hat), spots); if (myHat) scene.add(myHat.root); }
 let pins = []; function pinUp() { pins.forEach(p => p.removeFromParent()); pins = [twin, doll].map(m => { const p = badgeMesh(save.badge); if (p) m.add(p); return p; }).filter(Boolean); }
 
 // ---------- game modes ----------
@@ -338,11 +338,11 @@ function life(now, dt, look, side) {
   const dn = (H.x - MIR.p.x) * MIR.n.x + (H.z - MIR.p.z) * MIR.n.z, on = dn > 0 && dn < 3.3 && Math.abs((H.x - MIR.p.x) * MIR.n.z - (H.z - MIR.p.z) * MIR.n.x) < 3; twin.visible = on; for (const m of [...twinHands, ...twinArms]) m.visible = on;
   if (on) {
     if (!twinHands.length) { twinHands = hands.map(h => { const c = h.clone(); scene.add(c); return c; }); twinArms = arms.map(h => { const c = h.clone(); scene.add(c); return c; }); }
-    const flip = (from, to) => to.copy(from).addScaledVector(MIR.n, -2 * ((from.x - MIR.p.x) * MIR.n.x + (from.z - MIR.p.z) * MIR.n.z)), fl = look.clone().addScaledVector(MIR.n, -2 * look.dot(MIR.n)); flip(H, twin.position); { const y = player.floor(H), k = y === null ? 1 : Math.max(.6, Math.min(1, (H.y - y) / .93)); twin.scale.y += (k - twin.scale.y) * .15; twin.position.y -= .93 * twin.scale.y; } twin.rotation.y = Math.atan2(fl.x, fl.z);
+    const flip = (from, to) => to.copy(from).addScaledVector(MIR.n, -2 * ((from.x - MIR.p.x) * MIR.n.x + (from.z - MIR.p.z) * MIR.n.z)), fl = look.clone().addScaledVector(MIR.n, -2 * look.dot(MIR.n)); flip(H, twin.position); { const y = player.floor(H), k = y === null ? 1 : Math.max(.6, Math.min(1, (H.y - y) / .83)); twin.scale.y += (k - twin.scale.y) * .15; twin.position.y -= .93 * twin.scale.y; } twin.rotation.y = Math.atan2(fl.x, fl.z);
     hands.forEach((h, i) => { flip(h.position, twinHands[i].position); const f = tmp.set(0, 0, -1).applyQuaternion(h.quaternion).clone(); f.addScaledVector(MIR.n, -2 * f.dot(MIR.n)); twinHands[i].lookAt(tmp2.copy(twinHands[i].position).sub(f)); const turn = v => v.addScaledVector(MIR.n, -2 * v.dot(MIR.n)), fw = look.clone().setY(0).normalize(); bend(twinArms[i], flip(arms[i].position, new V()), twinHands[i].position, turn(new V(-fw.z, 0, fw.x).multiplyScalar(i ? 1 : -1)), turn(fw.negate())); });
   }
   // modes
-  if (playing) modes.update(dt, H, hs); botMesh.forEach((m, i) => { const b = modes.bots[i]; m.visible = !!b; if (!b) return; m.position.copy(b.pos); m.position.y -= .36; m.rotation.y += Math.atan2(Math.sin(b.yaw - m.rotation.y), Math.cos(b.yaw - m.rotation.y)) * Math.min(1, dt * 10); m.rotation.x = b.out ? 0 : Math.min(.35, b.air * 1.2); const q = b.out ? 1 + Math.sin(now * .01 + i) * .06 : 1 + Math.min(.15, b.air * .4); m.scale.set(.85, .85 * q, .85); });
+  if (playing) modes.update(dt, H, hs); botMesh.forEach((m, i) => { const b = modes.bots[i]; m.visible = !!b; if (!b) return; m.position.copy(b.pos); m.position.y -= .36 + SEAT * .85; m.rotation.y += Math.atan2(Math.sin(b.yaw - m.rotation.y), Math.cos(b.yaw - m.rotation.y)) * Math.min(1, dt * 10); m.rotation.x = b.out ? 0 : Math.min(.35, b.air * 1.2); const q = b.out ? 1 + Math.sin(now * .01 + i) * .06 : 1 + Math.min(.15, b.air * .4); m.scale.set(.85, .85 * q, .85); });
   const group = net.game?.mine && net.game.m === 'race' ? net.game : null, list = group ? RINGS : modes.rings || RINGS, race = modes.name === 'race' || modes.name === 'lap' || !!group, at17 = group ? group.r[net.n] : modes.ring, put = (m, k) => { const r = list[k]; m.visible = race && !!r; if (!m.visible) return; const a = list[k - 1] || [0, 46]; m.position.set(r[0], ground(r[0], r[1]) + 1.25, r[1]); m.rotation.y = Math.atan2(r[0] - a[0], r[1] - a[1]); }; put(ringMesh, at17); put(ringNext, at17 + 1); rush.visible = modes.name === 'grab' && !!modes.spot; beam.visible = (race && ringMesh.visible) || rush.visible; if (race) beam.position.copy(ringMesh.position); if (rush.visible) { rush.position.copy(modes.spot); rush.rotation.y = now * .003; beam.position.copy(modes.spot); }
   lavaMesh.visible = modes.name === 'lava'; if (lavaMesh.visible) { lavaMesh.position.set(Math.round(H.x / 4) * 4, modes.lava, Math.round(H.z / 4) * 4); lavaMesh.material.map.offset.set(now * .00006 % 1, now * .00004 % 1); }
   slapFish.forEach((m, i) => { const f = modes.name === 'frenzy' ? modes.fish[i] : null; m.visible = !!f; if (f) { m.position.copy(f.p); m.lookAt(tmp.copy(f.p).add(f.v)); m.rotateZ(f.hit ? now * .02 : Math.sin(now * .02) * .3); } }); if (playing) secrets(now, touches); ringMesh.scale.setScalar(1 + Math.sin(now * .006) * .04);

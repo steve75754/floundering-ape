@@ -42,7 +42,7 @@ export function tree(x, z) { // a straight round trunk, a few bare branches, big
   leaves(top.x, top.y + .2, top.z, 1.5); return [x, z, r, y];
 }
 
-// The monkey: our own character. Rusty fur, big round ears, a striped curly tail and a straw hat.
+// The monkey: our own character. Rusty fur, a striped curly tail and a straw hat.
 export const FUR = 0xa8633f, CREAM = 0xd9b895;
 export const HATS = {
   straw: () => [paint('wood', new THREE.CylinderGeometry(.4, .43, .03, 24), 0xc9ab68, at(0, .18, 0, 1, 1, 1, .05)), paint('wood', new THREE.CylinderGeometry(.15, .21, .17, 20), 0xc9ab68, at(0, .27, 0)), paint('skin', new THREE.CylinderGeometry(.213, .22, .05, 20), 0x55807a, at(0, .22, 0))],
@@ -62,13 +62,12 @@ function face(lite) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + .9, e = Math.hypot((Math.abs(x) - .088) / .05, (y - .955) / .04), z = Math.max(egg(x, y, .9, 0, .262, .242, .232), egg(x, y, .935, .1, .2, .14, .135) + .018 * Math.exp(-(((y - 1.015) / .028) ** 2)) - .016 * Math.exp(-e * e), egg(x, y, .825, .13, .155, .11, .145)); p.setXYZ(i, x, y, z < 0 ? .03 : z + .004); }
   g.computeVertexNormals(); return paint('r_face', g, 0xffffff, null, { fade: 0 });
 }
+export const SEAT = .1; // no feet: the belly starts this far up, so anybody who stands still is put this much lower
 export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, arms = true } = {}) {
   const l = [], s = (k, c, x, y, z, a, b = a, d = a) => l.push(paint(k, S(a > .1 && !lite ? 3 : a > .1 ? 2 : lite ? 1 : 2), c, at(x, y, z, a, b, d)));
   s('fur', FUR, 0, .42, 0, .24, .32, .2); s('fur', CREAM, 0, .4, .09, .17, .24, .14); s('fur', FUR, 0, .9, 0, .25, .23, .22);
   l.push(face(lite));
   for (const k of [-1, 1]) {
-    s('fur', FUR, k * .28, .93, 0, .12, .13, .05); s('skin', 0xa8765e, k * .28, .93, .04, .08, .09, .03);
-    s('fur', FUR, k * .15, .1, .1, .1, .09, .15);
     if (arms) l.push(paint('fur', tube([v3(k * .19, .62, 0), v3(k * .33, .5, .04), v3(k * .37, .36, .15)], [.07, .06, .055], 9), FUR)); if (arms) s('skin', CREAM, k * .37, .33, .16, .065);
   }
   l.push(tail(v3(0, .2, -.18), 1, FUR), ...HATS[hat]().map(g => g.applyMatrix4(at(0, .9, 0))));
@@ -129,7 +128,7 @@ export function buildWorld(scene) {
   for (const k of [-1.3, 1.3]) post(v3(sx + k, sy - .2, sz - .2), v3(sx + k, sy + 2.75, sz - .2), .08);
   box(sx, sy + 2.9, sz + .8, 3.4, .14, 2.8); for (let i = 0; i < 9; i++) plank(sx - 1.56 + i * .39, sy + 2.9 + rnd() * .03, sz + .8, .38, .09, 2.85 + rnd() * .2, 0x5f7f78, (rnd() - .5) * .02);
   plank(sx, sy + .46, sz + .9, .9, .98, .7, DARK); near(sx, sz + .5, 2.6, .7);
-  const keeper = makeMonkey(); keeper.scale.setScalar(1.25); keeper.position.set(sx, sy + .95, sz + .85); keeper.rotation.y = Math.PI; scene.add(keeper);
+  const keeper = makeMonkey(); keeper.scale.setScalar(1.25); keeper.position.set(sx, sy + .95 - SEAT * 1.25, sz + .85); keeper.rotation.y = Math.PI; scene.add(keeper);
 
   // cliff with the secret pond on top. Its walls are too slippery to climb without the handholds.
   wall(-6.1, 2.5, -26, 7.8, 13, 6); wall(6.1, 2.5, -26, 7.8, 13, 6); wall(0, 2, -26, 4.4, 12, 6); wall(0, 2.5, -41, 20, 13, 6); wall(-7.5, 2.5, -33.5, 5, 13, 9); wall(7.5, 2.5, -33.5, 5, 13, 9); wall(0, 1.7, -33.5, 10, 11.4, 9);
