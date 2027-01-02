@@ -212,7 +212,7 @@ export function buildWorld(scene) {
   const details = keep(mergeChunks(D, 40, 45));
 
   // ---------- sky ----------
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(230, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: SKY2 } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D s; varying vec3 d; void main(){ vec3 n=normalize(d); gl_FragColor=linearToOutputTexel(vec4(texture2D(s,vec2(atan(n.z,n.x)/6.28318+.5,asin(n.y)/3.14159+.5)).rgb,1.)); }' })); sky.renderOrder = -1; scene.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(230, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: SKY2 }, k: { value: 1 } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D s; uniform float k; varying vec3 d; void main(){ vec3 n=normalize(d); gl_FragColor=linearToOutputTexel(vec4(texture2D(s,vec2(atan(n.z,n.x)/6.28318+.5,asin(n.y)/3.14159+.5)).rgb*k,1.)); }' })); sky.renderOrder = -1; scene.add(sky);
 
   // ---------- water ----------
   const VS = 'attribute float deep; varying float d; varying vec3 w; void main(){ d=deep; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }';
@@ -234,6 +234,8 @@ export function buildWorld(scene) {
   let level = 0, reach = 1; const simpler = () => { if (level > 2) return false; reach = [.8, .62, .48][level++]; return level; };
   const lod = p => { for (const m of chunks) { const b = m.geometry.boundingSphere; m.visible = p.distanceTo(b.center) - b.radius < m.far * reach; } };
   const night = on => { sky.material.uniforms.s.value = on ? NIGHT : SKY2; LUM.value.set(on ? 0x6f7fa8 : 0xffffff); HAZE.set(on ? 0x20263f : 0xaab3b0); return HAZE; };
-  return { animate, keeper, simpler, lod, night, places: PLACES, sign: { x: nx, y: ny + 2.24, z: nz, turn }, board: signs, rules: { x: rules.x + Math.sin(ruleTurn) * .16, y: rules.y, z: rules.z + Math.cos(ruleTurn) * .16, turn: ruleTurn } };
+  // k: 0 as usual, 1 almost black, for the big boss
+  const dark = (k, on) => { night(on); LUM.value.lerp(new THREE.Color(0x1c2230), k); HAZE.lerp(new THREE.Color(0x020304), k); sky.material.uniforms.k.value = 1 - k * .96; return HAZE; };
+  return { dark, animate, keeper, simpler, lod, night, places: PLACES, sign: { x: nx, y: ny + 2.24, z: nz, turn }, board: signs, rules: { x: rules.x + Math.sin(ruleTurn) * .16, y: rules.y, z: rules.z + Math.cos(ruleTurn) * .16, turn: ruleTurn } };
 }
 const FARC = new THREE.Color(0x9a9a92);

@@ -1,0 +1,7 @@
+// Turns the notes in src/music.js into songs/big.mp3. Needs a browser (Playwright) and ffmpeg. Only run it after changing the song.
+const { chromium } = require('playwright'), fs = require('fs'), { execFileSync } = require('child_process');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage(); await p.route('https://song.test/**', r => r.fulfill(r.request().url().endsWith('.js') ? { contentType: 'text/javascript', body: fs.readFileSync(__dirname + '/src/music.js', 'utf8') } : { contentType: 'text/html', body: ' ' })); await p.goto('https://song.test/');
+  const r = await p.evaluate(async () => { const m = await import('/music.js'), d = (await m.render()).getChannelData(0), o = new Int16Array(d.length); let peak = 0; const loud = Array(16).fill(0), n = d.length / 16; d.forEach((v, i) => { peak = Math.max(peak, Math.abs(v)); loud[i / n | 0] += v * v / n; o[i] = Math.max(-1, Math.min(1, v)) * 32767; }); const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 30000) s += String.fromCharCode(...u.subarray(i, i + 30000)); return [btoa(s), peak, loud.map(v => Math.sqrt(v).toFixed(2)).join(' ')]; });
+  fs.mkdirSync(__dirname + '/songs', { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 's16le', '-ar', '32000', '-ac', '1', '-i', 'pipe:0', '-b:a', '80k', __dirname + '/songs/big.mp3'], { input: Buffer.from(r[0], 'base64') }); console.log('loudest', r[1].toFixed(2), '| loudness', r[2]); await b.close();
+})();

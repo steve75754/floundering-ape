@@ -7,6 +7,7 @@ export const SHAPE = [
   { body: [[0, 1.7, 0, 2.2]], weak: [0, 1.5, 2.1, 1], does: ['spit', 'spit', 'wave'] },
   { body: [[0, 1.6, .2, 1.6], [-1.5, 1.6, 0, 1.3], [1.5, 1.6, 0, 1.3]], weak: [0, 1.5, 1.7, .9], does: ['wave', 'rain', 'wave'] },
   { body: [[0, 1.5, .2, 1.5], [0, 3.4, -.3, 1.6]], weak: [0, 1.9, 1.5, .9], does: ['rain', 'spit', 'rain'] },
+  { body: [[0, 2.7, -.5, 3.1]], weak: [0, 2.3, 2.7, 1.25], does: ['spit', 'wave', 'rain', 'wave', 'spit', 'rain'] }, // the big one. It throws two things at a time when it is nearly beaten
 ];
 const SPEED = 34, G = 9.8, dir = new V(), p = new V();
 export const WAVE = 9, RATE = .2; // how fast a wave runs, and seconds between shots
@@ -20,8 +21,8 @@ export class Arena {
   update(dt, { up, fight, low, head, air }) {
     this.up = up; const S = SHAPE[this.kind], want = Math.atan2(head.x - SPOT.x, head.z - SPOT.z); this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * Math.min(1, dt * 1.5); this.safe -= dt;
     if (fight && up >= 1) { // waits, opens up, throws
-      const rest = low ? 1.3 : 2.3, long = low ? 1.5 : 1.9; this.t += dt; const was = this.open; this.open = this.t > rest ? 1 : 0; if (this.open && !was) this.on('open', S.does[this.turn % 3]);
-      if (this.t > rest + long) { this.t = 0; this.open = 0; const a = S.does[this.turn++ % 3]; this.on('throw', a); this.throw(a, head, low); }
+      const rest = low ? 1.3 : 2.3, long = low ? 1.5 : 1.9; this.t += dt; const was = this.open; this.open = this.t > rest ? 1 : 0; if (this.open && !was) this.on('open', S.does[this.turn % S.does.length]);
+      if (this.t > rest + long) { this.t = 0; this.open = 0; const a = S.does[this.turn++ % S.does.length]; this.on('throw', a); this.throw(a, head, low); if (low && this.kind === 3) this.throw(a === 'spit' ? 'rain' : 'spit', head, false); }
     } else this.open = this.t = 0;
     for (const s of this.shots) { // small steps, so that nothing is jumped over
       for (let i = 0; i < 3 && s.t < 2; i++) { s.p.addScaledVector(s.v, dt / 3); s.t += dt / 3; if (up < .6) continue; const hits = ([x, y, z, r]) => s.p.distanceTo(this.spot([x, y, z], p)) < r;

@@ -92,7 +92,7 @@ function village() {
   PLACES.museumAt = A.at(0, 1, 0); person('fig', A.at(3.6, 0, -2), A.yaw - .5); table(A, -3.6, 2, 1.8, .9); table(A, 3.6, 2, 1.8, .9); banana(...A.at(-3.6, .95, 2).toArray());
 
   const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Games');
-  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:slap', 3.15, 1.28, -4.3, 0, 1); button(L, 'mode:stop', 3.15, .6, -4.3, 0, 1); button(L, 'boss:join', 4.62, 1.28, -4.3, 0, 1); button(L, 'boss:call', 4.62, .6, -4.3, 0, 1); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
+  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:slap', 3.15, 1.28, -4.3, 0, 1); button(L, 'mode:stop', 3.15, .6, -4.3, 0, 1); button(L, 'boss:join', 4.62, 1.28, -4.3, 0, 1); button(L, 'boss:call', 4.62, .6, -4.3, 0, 1); button(L, 'boss:big', 4.62, 1.96, -4.3, 0, 1); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
   person('bongo', L.at(-4.6, 0, -2.6), L.yaw + .5); for (const x of [-3.4, 3.4]) { table(L, x, 1.4); for (const k of [-.6, .6]) stool(L.at(x + k, 0, 2.3)); } banana(...L.at(0, 3.6, 1.8).toArray());
 
   // the computer: a plain wooden box with a screen (see computer.js)
@@ -201,7 +201,18 @@ function cave() {
   zipline(v3(13, 12.7, -60), v3(46, ground(46, -4) + 2.6, -4)); clear(0, -65, 26);
 }
 export { house, table, button, label, person, banana, cannon, zipline, lantern, barrel, deadTree, palm, crystal, bush, lamp, glow, strip, clear };
+// A concrete bunker by the dock. The door looks at the path. Nothing here is random, so the rest of the map stays the same.
+function bunker(x, z, w, d) {
+  const y = Math.max(...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => ground(x + i * w / 2, z + j * d / 2)))) + .04, t = .5, h = 2.6, C = 0x8b8d86, wall = (cx, cy, cz, a, b, c, col = C) => { box(cx, cy, cz, a, b, c); P.push(paint('rock', new THREE.BoxGeometry(a, b, c, Math.ceil(a / 2), 1, Math.ceil(c / 2)), col, at(cx, cy, cz))); }, yellow = 0xc9a23a;
+  wall(x, y - .5, z, w, 1, d, 0x77786f); wall(x, y + h + .25, z, w + .6, .5, d + .6, 0x7c7e77); wall(x - w / 2 + t / 2, y + h / 2, z, t, h, d); for (const k of [-1, 1]) { wall(x, y + h / 2, z + k * (d - t) / 2, w, h, t); const s = (d - 1.9) / 2; wall(x + w / 2 - t / 2, y + h / 2, z + k * (.95 + s / 2), t, h, s); } wall(x + w / 2 - t / 2, y + h - .2, z, t, .4, 1.9);
+  for (const k of [-1, 1]) for (let i = 0; i < 6; i++) P.push(paint('pebble', new THREE.BoxGeometry(.04, .36, .2), i % 2 ? 0x26231d : yellow, at(x + w / 2 + .02, y + .2 + i * .4, z + k * 1.07))); 
+  { const L = 3.2, x0 = x + w / 2 - .05, drop = Math.max(.05, y - ground(x0 + L, z) + .05), a = Math.atan2(drop, L), c = [x0 + L / 2, y - drop / 2 - .1, z]; slab(...c, Math.hypot(L, drop), .2, 2.3, 0, 0, -a); P.push(paint('rock', new THREE.BoxGeometry(Math.hypot(L, drop), .2, 2.3, 3), 0x77786f, at(...c, 1, 1, 1, 0, 0, -a))); } // a ramp
+  box(x - w / 2 + t + .35, y + .25, z, .6, .5, d - 2, {}); strip(x - w / 2 + t + .35, y + .25, z, .6, .5, d - 2, WOOD); lamp(x, y + h - .2, z, .14, 0xd8664a); for (const [a, b] of [[.9, -1], [.9, 1]]) { const cz = z + b * (d / 2 - t - .35); box(x + a, y + .3, cz, .6, .6, .6); strip(x + a, y + .3, cz, .6, .6, .6, DARK); }
+  PLACES.labels.push({ text: 'BUNKER', x: x + w / 2 + .32, y: y + h + .25, z, yaw: Math.PI / 2, w: 2.6, big: true }); PLACES.floors.push([x, z, w / 2 - .1, d / 2 - .1, y + h]); near(x, z, w * .8, .5); clear(x, z, 6); clear(x + w / 2 + 2, z, 2);
+  PLACES.bunker = { x, y, z, w, d, h };
+}
 export function buildRegions() {
+  bunker(-13, 20.5, 6.4, 5.4);
   village(); cove(); swamp(); cave();
   // from the secret pond, back over the lake to the village road
   zipline(v3(8, 10.9, -25), v3(3.4, ground(3.4, 29) + 2.6, 29));

@@ -14,6 +14,14 @@ function noise(len, freq, vol) {
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = nb; f.type = 'lowpass'; f.frequency.value = freq;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f).connect(g).connect(out()); s.start(t); s.stop(t + len);
 }
+// songs: played in a loop, and quieter than everything else
+let track = null; const songs = {};
+export async function loadSong(name) { try { const r = await fetch(`songs/${name}.mp3`); if (r.ok) songs[name] = await ac.decodeAudioData(await r.arrayBuffer()); } catch {} } // no music is better than no game
+export function music(name, from, on) { // from: seconds into the song. Call it all the time; it only does something when something changed
+  const buf = songs[name], want = on && ac && buf ? name : null; if (want === (track?.name ?? null)) return; if (track) { const { s, g } = track; g.gain.setTargetAtTime(0, ac.currentTime, .12); s.stop(ac.currentTime + .8); track = null; } if (!want) return;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.loop = true; g.gain.value = .55; s.connect(g).connect(out()); s.start(0, ((from % buf.duration) + buf.duration) % buf.duration); track = { name, s, g };
+}
+export const playing = () => track?.name ?? null;
 export const sfx = {
   tap: v => { noise(.09, 500, .15 + v * .4); tone(150, 60, .09, 'sine', .15 + v * .2); },
   cast: () => noise(.25, 2500, .12), plop: () => { noise(.3, 900, .3); tone(500, 160, .15); }, splash: () => noise(.7, 1400, .5),
@@ -23,6 +31,7 @@ export const sfx = {
   ribbit: k => { for (let i = 0; i < 7; i++) tone(210 * k, 320 * k, .028, 'sawtooth', .14, i * .03); for (let i = 0; i < 8; i++) tone(300 * k, 430 * k, .03, 'sawtooth', .17, .27 + i * .032); },
 };
 Object.assign(sfx, {
+  siren: () => { for (let i = 0; i < 2; i++) { tone(380, 760, 1, 'sawtooth', .09, i * 2); tone(760, 380, 1, 'sawtooth', .09, 1 + i * 2); } }, nuke: () => { noise(5, 220, 1); noise(1.2, 1600, .7); tone(70, 22, 4, 'sine', .8); tone(140, 30, 1.5, 'sawtooth', .25); }, fall: () => tone(1900, 300, 3.8, 'sine', .12), defeat: () => [330, 262, 196, 165].forEach((f, i) => { tone(f, f * .99, .9, 'sawtooth', .16, i * .28); tone(f / 2, f / 2, 1, 'square', .08, i * .28); }),
   gun: () => { noise(.12, 1800, .35); tone(260, 70, .12, 'triangle', .25); }, roar: () => { noise(1.3, 380, .6); tone(95, 48, 1.3, 'sawtooth', .22); tone(70, 40, 1.5, 'sawtooth', .18, .1); }, thud: () => { noise(.1, 600, .18); tone(180, 90, .08, 'sine', .18); }, crit: () => { tone(620, 900, .09, 'square', .06); noise(.08, 1400, .2); },
   slap: () => { noise(.07, 3200, .7); noise(.16, 900, .45); tone(420, 130, .12, 'sine', .3); },
   count: () => tone(520, 520, .12, 'square', .07), ring: () => { tone(880, 1320, .15, 'triangle', .2); tone(1320, 1760, .2, 'triangle', .15, .08); }, tag: () => { tone(300, 900, .12, 'square', .1); noise(.1, 1500, .3); },

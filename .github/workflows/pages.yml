@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: mkdir site && cp index.html site/
+      - run: mkdir site && cp -r index.html songs site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

@@ -14,8 +14,8 @@ export const furHex = f => new Color().setHSL(...hsl(f), SRGB).getHex();
 export const furFrom = hex => { const q = new Color(hex).getHSL({}, SRGB); return [q.h, Math.min(1, q.s / .7), Math.max(0, Math.min(1, (q.l - .1) / .65))]; };
 const css = f => { const [h, s, l] = hsl(f); return `hsl(${h * 360} ${s * 100}% ${l * 100}%)`; };
 
-export const SETTINGS = { turn: 'snap', speed: .2, volume: .8, edges: 1, blink: false };
-export const goodSettings = s => { const o = { ...SETTINGS }; s ||= {}; if (['snap', 'smooth', 'off'].includes(s.turn)) o.turn = s.turn; for (const k of ['speed', 'volume']) if (near01(s[k])) o[k] = s[k]; if ([0, 1, 2].includes(s.edges)) o.edges = s.edges; o.blink = s.blink === true; return o; };
+export const SETTINGS = { turn: 'snap', speed: .2, volume: .8, edges: 1, blink: false, music: true };
+export const goodSettings = s => { const o = { ...SETTINGS }; s ||= {}; if (['snap', 'smooth', 'off'].includes(s.turn)) o.turn = s.turn; for (const k of ['speed', 'volume']) if (near01(s[k])) o[k] = s[k]; if ([0, 1, 2].includes(s.edges)) o.edges = s.edges; o.blink = s.blink === true; o.music = s.music !== false; return o; };
 export const snapAngle = s => 15 + Math.round(s.speed * 5) * 15, smoothSpeed = s => 40 + s.speed * 200; // degrees, and degrees a second
 
 export class Computer {
@@ -50,7 +50,7 @@ export class Computer {
       row(1, 'Turn speed'); slider('speed', q.speed, 372, 176, 420); text(q.turn === 'smooth' ? `${Math.round(smoothSpeed(q))} deg a sec` : q.turn === 'snap' ? `${snapAngle(q)} deg a step` : 'off', 902, 218, 32);
       row(2, 'Volume'); slider('volume', q.volume, 372, 268, 420); text(`${Math.round(q.volume * 100)}%`, 902, 310, 32);
       row(3, 'Dark edges'); opts(3, 'edges', [[0, 'Off'], [1, 'Soft'], [2, 'Strong']], q.edges);
-      row(4, 'Cannon flights'); opts(4, 'blink', [[false, 'See it'], [true, 'Dark']], q.blink);
+      row(4, 'Cannon flights'); opts(4, 'blink', [[false, 'See it'], [true, 'Dark']], q.blink); key('music:' + !q.music, q.music ? 'Music: on' : 'Music: off', 804, 454, 188, 80, q.music);
     } else if (this.tab === 5) {
       BADGES.forEach((b, i) => { const has = this.has(b), on = has && s.badge === b.id; l.push({ t: 'badge', id: 'wear:' + b.id, badge: b.id, has, on, label: b.name, how: on ? 'WEARING IT' : has ? 'WEAR IT' : b.id === 'yanked' ? `PULLED IN ${Math.min(YANKS, s.yanks || 0)}/${YANKS}` : b.how, x: 24 + i % 5 * 196, y: 90 + (i / 5 | 0) * 234, w: 190, h: 226 }); });
     } else {
@@ -107,7 +107,7 @@ export class Computer {
     else if (k === 'endfirst') this.view = { is: 'sure', text: 'End FIRST CAST forever', more: 'Do this on release day. There is no undo', back: this.view, run: ['endfirst'] };
     else if (k === 'ape') { s.fur = furFrom(0xa8633f); this.changed('fur'); }
     else if (k === 'lucky') { s.fur = [Math.random(), .35 + Math.random() * .65, .2 + Math.random() * .7]; this.changed('fur'); }
-    else if (k === 'turn') { s.set.turn = v; this.changed('set'); } else if (k === 'edges') { s.set.edges = +v; this.changed('set'); } else if (k === 'blink') { s.set.blink = v === 'true'; this.changed('set'); }
+    else if (k === 'turn') { s.set.turn = v; this.changed('set'); } else if (k === 'edges') { s.set.edges = +v; this.changed('set'); } else if (k === 'music') { s.set.music = v === 'true'; this.changed('set'); } else if (k === 'blink') { s.set.blink = v === 'true'; this.changed('set'); }
     else if (k === 'mute' || k === 'block') { if (them) { const f = k === 'mute' ? 'muted' : 'blocked'; them[f] = !them[f]; ask(k, { id: them.id, on: them[f] }); this.changed('players'); } }
   }
   draw(x) { // plain square letters and flat boxes
