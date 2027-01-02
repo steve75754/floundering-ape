@@ -1,7 +1,7 @@
 // The room server. Each private room is one Room. The Desk keeps bans, given badges and recent reports for the owner.
 // Nothing personal is kept: a player is a random number made by their browser, and only a scrambled copy of it is stored.
 import { DurableObject } from 'cloudflare:workers';
-import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easyCode, goodHold, mayWear } from '../src/shared.js';
+import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easyCode, goodHold, mayWear, BossHost } from '../src/shared.js';
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
@@ -31,7 +31,7 @@ export default {
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.pose = new Map(); this.game = null; this.timer = null;
+    super(ctx, env); this.pose = new Map(); this.game = null; this.timer = null; this.boss = new BossHost();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => { const s = await ctx.storage.get(['code', 'kicked', 'reports', 'night']); this.code = s.get('code') || null; this.kicked = s.get('kicked') || []; this.reports = s.get('reports') || {}; this.night = !!s.get('night'); });
   }
@@ -50,7 +50,8 @@ export class Room extends DurableObject {
   // somebody you blocked stays on your list, so you can unblock them. Somebody who blocked you looks like they left.
   show(to, p) { this.send(to.ws, p.blocks.includes(to.tag) ? { t: 'bye', n: p.n } : { t: 'add', p: this.card(p, to) }); }
   end(ws, why) { const p = ws.deserializeAttachment() || {}; this.send(ws, { t: 'no', why }); this.leave(ws); ws.serializeAttachment({ ...p, gone: true }); try { ws.close(4000, why); } catch {} }
-  leave(ws) { const p = ws.deserializeAttachment(); if (!p || p.gone) return; ws.serializeAttachment({ ...p, gone: true }); this.pose.delete(p.n); if (p.tag) { this.tell({ t: 'bye', n: p.n }); this.out(p.n); } }
+  leave(ws) { const p = ws.deserializeAttachment(); if (!p || p.gone) return; ws.serializeAttachment({ ...p, gone: true }); this.pose.delete(p.n); if (p.tag) { this.tell({ t: 'bye', n: p.n }); this.out(p.n); if (this.boss.fight?.leave(p.n)) this.tell(this.bossCard()); } }
+  bossCard() { return { t: 'boss', f: this.boss.card(Date.now()) }; }
 
   async fetch(req) {
     const [a, b] = Object.values(new WebSocketPair()), now = Date.now(); this.ctx.acceptWebSocket(b); b.serializeAttachment({ at: now, blocks: [] });
@@ -77,6 +78,7 @@ export class Room extends DurableObject {
     if (m.t === 'report' && goodTag(m.tag) && WHYS.includes(m.why)) return this.report(me, m);
     if (m.t === 'night' && Date.now() - (this.rang || 0) > 2500) { this.rang = Date.now(); this.night = !!m.on; this.ctx.storage.put('night', this.night); return this.tell({ t: 'night', on: this.night }, me); }
     if (m.t === 'fish') return this.fish(me, m, r);
+    if (m.t === 'boss') { if (this.boss.act(p.n, m, Date.now(), !!p.owner)) this.tell(this.bossCard()); return; }
     if (m.t === 'slapped') return this.slapped(me, m.n);
     if (m.t === 'dunked') return this.dunked(me);
     if (m.t === 'start') return this.start(me, m.m);
@@ -107,7 +109,7 @@ export class Room extends DurableObject {
     for (const q of this.here()) if (q.tag === tag) this.end(q.ws, 'YOU JOINED FROM SOMEWHERE ELSE');
     const others = this.here(); if (others.length >= FULL) return this.end(ws, 'THE ROOM IS FULL');
     p.tag = tag; p.owner = owner; p.given = given; this.looks(p, m); p.at = Date.now(); p.blocks = (Array.isArray(m.blocks) ? m.blocks : []).filter(goodTag).slice(-40); p.n = 1; while (others.some(q => q.n === p.n)) p.n++; this.keep(ws, p);
-    const me = { ws, ...p }; this.send(ws, { t: 'in', code: this.code, n: p.n, owner, badKey: !!m.key && !owner, given, night: this.night }); for (const q of others) { this.show(me, q); this.show(q, me); }
+    const me = { ws, ...p }; this.send(ws, { t: 'in', code: this.code, n: p.n, owner, badKey: !!m.key && !owner, given, night: this.night, now: Date.now(), boss: this.boss.at(Date.now()) && this.boss.card(Date.now()) }); for (const q of others) { this.show(me, q); this.show(q, me); }
   }
 
   // ---------- moving ----------

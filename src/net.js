@@ -42,7 +42,7 @@ export class Net {
     else if (m.t === 'night') this.on('night', !!m.on);
     else if (m.t === 'start') this.on('start', m);
     else if (m.t === 'g') { const was = this.game; this.game = { m: m.m, on: m.on, left: m.left, it: m.it, r: m.r || {}, done: m.done || {}, mine: (m.r || {})[this.n] !== undefined }; if (m.on && !was?.on && this.game.mine) this.on('go', this.game); if (was && this.game.mine && m.m === 'race' && this.game.r[this.n] > (was.r[this.n] || 0)) this.on('ring'); if (m.it && was?.it !== m.it && m.it === this.n) this.on('it'); }
-    else if (m.t === 'pt') this.on('pt', m); else if (m.t === 'tag') this.on('tag', m); else if (m.t === 'out') { this.game = null; this.on('out'); }
+    else if (m.t === 'boss') this.on('boss', m.f); else if (m.t === 'pt') this.on('pt', m); else if (m.t === 'tag') this.on('tag', m); else if (m.t === 'out') { this.game = null; this.on('out'); }
     else if (m.t === 'end') { this.game = null; this.on('end', { m: m.m, rank: Array.isArray(m.rank) ? m.rank : [] }); }
     else if (m.t === 'desk') { this.desk = { reports: m.reports || [], bans: m.bans || [], badges: m.badges || [], ended: !!m.ended }; this.on('desk'); }
     else if (m.t === 'given' && Array.isArray(m.given)) { const was = this.given || []; this.given = m.given.filter(b => GIVEN.includes(b)); this.on('given', { fresh: this.given.filter(b => !was.includes(b)) }); }

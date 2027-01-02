@@ -20,7 +20,7 @@ export class Friends {
   remove(p) { const f = this.all.get(p.n); if (!f) return; f.root.removeFromParent(); f.root.traverse(m => { if (!m.material?.alphaTest) m.geometry?.dispose(); if (m.material?.map && m === f.tag) { m.material.map.dispose(); m.material.dispose(); } }); this.all.delete(p.n); }
   clear() { for (const f of [...this.all.values()]) this.remove(f.p); }
   // hide(p): should this player be invisible to you? it: number of the player who is it
-  update(dt, eye, hide, it) {
+  update(dt, eye, hide, it, armed) {
     for (const f of this.all.values()) {
       const to = f.p.pose; f.root.visible = !!to && !hide(f.p); if (!f.root.visible) { f.now = null; continue; }
       const d = f.now ||= [...to], k = Math.hypot(d[0] - to[0], d[1] - to[1], d[2] - to[2]) > 8 ? 1 : 1 - Math.exp(-dt * 14), old = [5, 8].map(i => [d[i], d[i + 1], d[i + 2]]);
@@ -33,6 +33,7 @@ export class Friends {
         const s = i ? 1 : -1; a.set(d[0] + sx * s * .17, d[1] - .26, d[2] + sz * s * .17); bend(f.arms[i], a, h.position, b.set(sx * s, 0, sz * s), c.set(-Math.sin(d[3]), 0, -Math.cos(d[3])));
       });
       f.slap?.update(dt, f.hands[1].position, f.hands[1].quaternion, f.hands[1].visible, a.set(d[0], d[1], d[2])); if (k === 1) f.slap?.v.set(0, 0, 0);
+      const gun = !!armed?.(f.p.n); if (gun && !f.gun) f.root.add(f.gun = this.parts.gun()); if (f.gun) { f.gun.visible = gun && f.hands[1].visible; f.gun.position.copy(f.hands[1].position); f.gun.quaternion.copy(f.hands[1].quaternion); }
       f.rod.visible = f.bob.visible = f.line.visible = !!(flags & 4); if (f.rod.visible) { f.rod.position.copy(f.hands[1].position); f.rod.quaternion.copy(f.hands[1].quaternion).multiply(tilt); a.set(0, 0, -1.5).applyQuaternion(f.rod.quaternion).add(f.rod.position); if (flags & 8) f.bob.position.set(d[20], d[21], d[22]); else { f.bob.position.copy(a); f.bob.position.y -= .35; } const l = f.line.geometry.attributes.position; l.setXYZ(0, a.x, a.y, a.z); l.setXYZ(1, f.bob.position.x, f.bob.position.y, f.bob.position.z); l.needsUpdate = true; }
       const text = (it === f.p.n ? 'IT: ' : '') + nameText(f.p.name); if (text !== f.text) { f.text = text; f.tag.draw((x, w, h) => { const W = Math.min(w, text.length * 24 + 20); x.fillStyle = it === f.p.n ? '#7a2c20' : '#26231d'; x.fillRect((w - W) / 2, 8, W, 48); fit(x, text, w / 2, 32, w - 20, 4, '#e6e0d0'); }); }
       f.tag.position.set(d[0], d[1] + (f.p.hat === 'wizard' || f.p.hat === 'party' ? .85 : .55), d[2]); f.tag.visible = f.tag.position.distanceTo(eye) < 30; f.tag.lookAt(eye);

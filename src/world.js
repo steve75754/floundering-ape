@@ -115,6 +115,9 @@ export function buildWorld(scene) {
   for (const z of [8.3, 12, 15.7]) for (const k of [-1.45, 1.45]) post(v3(k, ground(k, z) - .3, z), v3(k + (rnd() - .5) * .08, 1.05 + rnd() * .2, z), .11);
   box(0, .88, 8.95, 1.5, .1, .42); plank(0, .885, 8.84, 1.52, .09, .2, WOOD, .01); plank(.02, .88, 9.06, 1.48, .09, .2, 0x95806a, -.012); for (const k of [-.6, .6]) solidPlank(k, .64, 8.95, .1, .4, .36, DARK);
 
+  // the boss fight sign, next to the dock
+  { const x = 2.15, z = 20.3, y = ground(x, z); for (const k of [-.5, .5]) post(v3(x + k, y - .3, z - .1), v3(x + k, y + 1.75, z - .1), .06); solidPlank(x, y + 1.15, z - .1, 1.35, .9, .08, DARK); near(x, z, 1.4); PLACES.buttons.push({ id: 'boss:join', x, y: y + 1.15, z: z - .04, yaw: 0, size: 1.15 }); }
+
   // the big name sign. The planks are solid, so you can climb it.
   const nx = 4.5, nz = 17.6, ny = ground(nx, nz), turn = -.45, side = v3(Math.cos(turn), 0, -Math.sin(turn));
   for (const k of [-1.9, 1.9]) post(v3(nx, ny - .4, nz).addScaledVector(side, k), v3(nx, ny + 3.3 + rnd() * .15, nz).addScaledVector(side, k * 1.02), .15);

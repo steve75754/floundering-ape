@@ -23,6 +23,7 @@ export const sfx = {
   ribbit: k => { for (let i = 0; i < 7; i++) tone(210 * k, 320 * k, .028, 'sawtooth', .14, i * .03); for (let i = 0; i < 8; i++) tone(300 * k, 430 * k, .03, 'sawtooth', .17, .27 + i * .032); },
 };
 Object.assign(sfx, {
+  gun: () => { noise(.12, 1800, .35); tone(260, 70, .12, 'triangle', .25); }, roar: () => { noise(1.3, 380, .6); tone(95, 48, 1.3, 'sawtooth', .22); tone(70, 40, 1.5, 'sawtooth', .18, .1); }, thud: () => { noise(.1, 600, .18); tone(180, 90, .08, 'sine', .18); }, crit: () => { tone(620, 900, .09, 'square', .06); noise(.08, 1400, .2); },
   slap: () => { noise(.07, 3200, .7); noise(.16, 900, .45); tone(420, 130, .12, 'sine', .3); },
   count: () => tone(520, 520, .12, 'square', .07), ring: () => { tone(880, 1320, .15, 'triangle', .2); tone(1320, 1760, .2, 'triangle', .15, .08); }, tag: () => { tone(300, 900, .12, 'square', .1); noise(.1, 1500, .3); },
   bell: () => [196, 392, 523, 784].forEach((f, i) => tone(f, f * .995, 3.2 - i * .5, 'sine', .22 / (i + 1))), boom: () => { noise(.6, 300, .8); tone(120, 30, .5, 'sine', .5); }, boing: () => { tone(160, 420, .18, 'sine', .3); tone(420, 260, .2, 'sine', .15, .16); },

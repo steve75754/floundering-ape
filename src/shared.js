@@ -86,3 +86,35 @@ export const YANKS = 25, GIVEN = BADGES.filter(b => b.kind === 'given').map(b =>
 export const mayWear = (id, owner, given) => { const b = badge(id); return !!b && (b.kind === 'earned' || owner || (b.kind === 'given' && given.includes(id))); };
 // what has this save file earned?
 export const earned = s => ({ hands: !!s.wet, yanked: (s.yanks || 0) >= YANKS, phantom: FISH.some(f => f.sly && s.seen?.[f.name]), museum: FISH.every(f => s.seen?.[f.name]), bro: FISH.some(f => f.drags && s.seen?.[f.name]), secret: (s.secrets?.length || 0) >= SECRETS });
+
+// ---------- boss fights ----------
+// A boss comes up every ten minutes by the clock, so it is the same one for everybody everywhere. Times are in milliseconds.
+export const BOSSES = ['BIG GULP', 'KING PINCH', 'THE SQUISHER'], PERIOD = 600e3, WARN = 60e3, LAST = 150e3, TOUGH = 300; // TOUGH: health for each player who joins
+export class Fight {
+  constructor(id, kind, start) { this.id = id; this.kind = kind; this.start = start; this.hp = this.max = 0; this.by = {}; this.won = false; this.sec = {}; }
+  join(n) { if (this.won || this.by[n] !== undefined) return false; this.by[n] = 0; this.max += TOUGH; this.hp += TOUGH; return true; }
+  // the boss gets weaker again when somebody leaves, but is hurt just as much
+  leave(n) { if (this.by[n] === undefined) return false; delete this.by[n]; const f = this.max ? this.hp / this.max : 0; this.max -= TOUGH; this.hp = this.max * f; return true; }
+  // points from a few shots. Nobody can shoot faster than the gun does
+  hit(n, pts, now) {
+    if (this.won || this.by[n] === undefined || now < this.start || now > this.start + LAST || !Number.isInteger(pts) || pts < 1 || pts > 12) return false;
+    const s = now / 1000 | 0, c = this.sec[n]; if (c?.s === s && c.p + pts > 20) return false; this.sec[n] = { s, p: (c?.s === s ? c.p : 0) + pts };
+    this.by[n] += Math.min(pts, this.hp); this.hp = Math.max(0, this.hp - pts); if (this.hp < .5) { this.hp = 0; this.won = true; } return true;
+  }
+}
+// keeps track of which fight is on. The server has one for each room, and your own game has one for when you are alone
+export class BossHost {
+  constructor() { this.fight = null; }
+  at(now) { // the fight that is on or about to start, or null
+    if (this.fight && now < this.fight.start + LAST && this.fight.start - now <= WARN) return this.fight;
+    const k = Math.floor((now + WARN) / PERIOD), start = k * PERIOD; return this.fight = now < start + LAST ? new Fight(k, k % BOSSES.length, start) : null;
+  }
+  next(now) { return (Math.floor((now + WARN) / PERIOD) + 1) * PERIOD - now; } // how long until the one after this
+  // true when something changed
+  act(n, m, now, owner) {
+    const f = this.at(now); if (m.do === 'call') { if (f || !owner) return false; this.fight = new Fight('c' + now, Math.random() * BOSSES.length | 0, now + 8e3); return true; }
+    return !!f && (m.do === 'join' ? f.join(n) : m.do === 'leave' ? f.leave(n) : m.do === 'hit' ? f.hit(n, m.p, now) : false);
+  }
+  card(now) { const f = this.fight; return f && { id: f.id, kind: f.kind, in: f.start - now, hp: Math.ceil(f.hp), max: f.max, by: f.by, won: f.won }; }
+  hear(m, now) { if (!m || !BOSSES[m.kind] || !Number.isFinite(m.in) || !m.by || typeof m.by !== 'object') return; const f = new Fight(m.id, m.kind, now + m.in); Object.assign(f, { hp: +m.hp || 0, max: +m.max || 0, by: m.by, won: !!m.won }); this.fight = f; }
+}
