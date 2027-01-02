@@ -34,7 +34,7 @@ export const MAT = {}; // filled in by world.js
 // ---------- shapes ----------
 export const look = { light: null };
 // what each kind of thing is made of
-const KIND = { fur: 'r_fur', skin: 'r_plain', wet: 'r_plain', pebble: 'r_plain', wood: 'r_wood', rock: 'r_rock', bark: 'r_bark', grass: 'r_cloth', glow: 'r_lamp' };
+const KIND = { fur: 'r_fur', skin: 'r_plain', wet: 'r_plain', pebble: 'r_plain', wood: 'r_wood', rock: 'r_rock', bark: 'r_bark', grass: 'r_cloth', glow: 'r_lamp', bulb: 'r_bulb' };
 const cache = {};
 export const S = (d = 3) => (cache[d = Math.min(d, d > 2 ? 2 : 1)] ||= (() => { const g = new THREE.IcosahedronGeometry(1, d); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = mergeVertices(g, 1e-4); m.computeVertexNormals(); return m; })()).clone();
 export const at = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(sx, sy, sz));

@@ -55,7 +55,7 @@ function make(key, tex, tri, { always, ...o } = {}) { // `always`: as bright at 
 }
 export const MAT2 = {
   r_bark: make('bark', T2.bark), r_wood: make('wood', T2.wood), r_rock: make('rock', T2.rock, .22), r_hill: make('hill', T2.rock, .03), r_fur: make('fur', T2.fur, 1.6), r_plain: make('plain', T2.plain, 1.6),
-  r_cloth: make('cloth', T2.plain, 1.6, { side: THREE.DoubleSide }), r_lamp: make('lamp', T2.plain, 1.6, { always: true }),
+  r_cloth: make('cloth', T2.plain, 1.6, { side: THREE.DoubleSide }), r_lamp: make('lamp', T2.plain, 1.6, { always: true }), r_bulb: make('bulb', T2.plain, 1.6, { always: true, fog: false }), // a bulb also shines through the haze
   r_face: make('face', FACE, 0, { alphaTest: .5 }),
   r_leaf: make('leaf', T2.leaf, 0, { alphaTest: .35, side: THREE.DoubleSide }), r_reed: make('reed', T2.reed, 0, { alphaTest: .35, side: THREE.DoubleSide }),
 };
