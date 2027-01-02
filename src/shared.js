@@ -1,20 +1,32 @@
 // Plain facts that the game and the room server both need. No drawing in here.
 
-// Names are only ever picked from these lists and kept as three numbers, so nobody can type a rude or real name.
+// You type your own name. These two lists are only for players from before that: their names are still three numbers.
 export const FIRST = ['Soggy', 'Sleepy', 'Salty', 'Mossy', 'Wobbly', 'Bouncy', 'Muddy', 'Sneaky', 'Jolly', 'Grumpy', 'Fuzzy', 'Zippy', 'Crunchy', 'Dizzy', 'Lucky', 'Misty', 'Rusty', 'Sandy', 'Splashy', 'Tangled', 'Toasty', 'Giggly', 'Windy', 'Golden', 'Breezy', 'Drifty', 'Speedy', 'Squeaky', 'Stormy', 'Brave'];
 export const SECOND = ['Banana', 'Flounder', 'Coconut', 'Barnacle', 'Pickle', 'Noodle', 'Turnip', 'Otter', 'Puffin', 'Walrus', 'Lantern', 'Mango', 'Anchor', 'Bobber', 'Cactus', 'Dumpling', 'Froggy', 'Guppy', 'Kelp', 'Lobster', 'Mushroom', 'Pancake', 'Pebble', 'Penguin', 'Pretzel', 'Sardine', 'Seagull', 'Teapot', 'Turtle', 'Waffle'];
 const SKIP = [69, 88]; // numbers with a second meaning
 const whole = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-export const randomName = (r = Math.random) => { let n; do n = r() * 100 | 0; while (SKIP.includes(n)); return [r() * FIRST.length | 0, r() * SECOND.length | 0, n]; };
-export const goodName = n => Array.isArray(n) && n.length === 3 && whole(n[0], FIRST.length) && whole(n[1], SECOND.length) && whole(n[2], 100) && !SKIP.includes(n[2]);
-export const nameText = n => goodName(n) ? FIRST[n[0]] + SECOND[n[1]] + n[2] : 'Monkey';
+// Cussing is fine, slurs and hate are not (rule 1), and nothing sexual (rule 3). The words are scrambled (ROT13) so nobody has to read them here.
+// ANY counts anywhere in a name, ONE only as a whole word, so that GRAPE and COONHOUND are fine.
+const words = s => s.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 52) % 26 + 65)).split(' ').map(w => [...w].map(c => c + '+').join(''));
+const ANY = new RegExp(words('AVTTRE AVTTN SNTTBG ERGNEQ GENAAL PUVAX XVXR JRGONPX ORNARE UVGYRE ANMV CBEA CRAVF INTVAN CHFFL QVYQB JUBER FYHG WVMM ENCVFG CRQBCUVYR ZBYRFG XVYYLBHEFRYS XVYYHEFRYS').join('|')), ONE = new RegExp('^(' + words('SNT SNTF FCVP PBBA TBBX ENCR CRQB XLF XXX PHZ PBPX QVPX FRK FRKL NANY NAHF GVGF UBEAL AHQRF').join('|') + ')$');
+const LOOKS = { 0: 'O', 1: 'I', 3: 'E', 4: 'A', 5: 'S', 6: 'G', 7: 'T', 8: 'B', 9: 'G' };
+export const rude = s => ['I', 'L'].some(one => { const l = s.toUpperCase().split(' ').map(w => w.replace(/\d/g, d => d === '1' ? one : LOOKS[d] || d)), all = l.join(''); return ANY.test(all) || [all, ...l, ...s.toUpperCase().replace(/\d/g, ' ').split(' ')].some(w => ONE.test(w)); });
+export const NAME = 12, START = 'NEW APE'; // letters in a name, and what you are called until you type one
+// capital letters, numbers and single spaces. Five numbers at most, so it cannot be a phone number
+const typed = n => typeof n === 'string' && n.length >= 2 && n.length <= NAME && /^[A-Z0-9]+( [A-Z0-9]+)*$/.test(n) && /[A-Z]/.test(n) && n.replace(/\D/g, '').length < 6 && !rude(n);
+export const goodName = n => typed(n) || oldName(n);
+const oldName = n => Array.isArray(n) && n.length === 3 && whole(n[0], FIRST.length) && whole(n[1], SECOND.length) && whole(n[2], 100) && !SKIP.includes(n[2]);
+export const nameText = n => typed(n) ? n : oldName(n) ? FIRST[n[0]] + SECOND[n[1]] + n[2] : 'Monkey';
 
 export const near01 = v => typeof v === 'number' && v >= 0 && v <= 1;
 export const goodFur = f => Array.isArray(f) && f.length === 3 && f.every(near01);
 
-// Room codes: 16 big keys, no vowels, nothing that looks like something else
-export const KEYS = '0123456789BHJMPX', CODE = 6, FULL = 6; // six players in a room
-export const goodCode = c => typeof c === 'string' && c.length === CODE && [...c].every(k => KEYS.includes(k));
+// Room codes: whoever makes the room makes up the code, 5 to 8 letters or numbers
+export const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], SHORT = 5, CODE = 8, FULL = 6; // six players in a room
+export const goodCode = c => typeof c === 'string' && c.length >= SHORT && c.length <= CODE && /^[A-Z0-9]+$/.test(c);
+// the first codes a stranger would try, so a new room cannot have them
+const EASY = ['BANANA', 'BANANAS', 'MONKEY', 'MONKEYS', 'GORILLA', 'CHIMP', 'FISHY', 'FISHING', 'FLOUNDER', 'FRIEND', 'FRIENDS', 'HELLO', 'PASSWORD', 'QWERTY', 'SECRET', 'ROBLOX', 'MINECRAFT', 'FORTNITE', 'GAMER', 'ABC123', 'PUBLIC', 'PRIVATE', 'LOBBY', 'APEAPE', 'TIKTOK', 'YOUTUBE', 'CHICKEN', 'PIZZA', 'SKIBIDI', 'SIGMA'];
+export const easyCode = c => EASY.includes(c) || new Set(c).size < 3 || ['01234567890', '09876543210', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...ROWS].some(r => r.includes(c));
 export const WHYS = ['HATE', 'CREEPY', 'BULLYING', 'CHEATING'];
 export const HATS = ['none', 'straw', 'party', 'mushroom', 'pirate', 'wizard', 'fish', 'crown', 'bucket'];
 

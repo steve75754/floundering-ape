@@ -1,14 +1,13 @@
 // The room server. Each private room is one Room. The Desk keeps bans, given badges and recent reports for the owner.
 // Nothing personal is kept: a player is a random number made by their browser, and only a scrambled copy of it is stored.
 import { DurableObject } from 'cloudflare:workers';
-import { KEYS, CODE, FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, goodHold, mayWear } from '../src/shared.js';
+import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easyCode, goodHold, mayWear } from '../src/shared.js';
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
 const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180 }; // seconds
 const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const goodTag = t => typeof t === 'string' && /^[0-9a-f]{16}$/.test(t);
-const newCode = () => [...crypto.getRandomValues(new Uint8Array(CODE))].map(b => KEYS[b & 15]).join('');
 
 // capital letters, and spaces in place of dashes, are easy to type by mistake in a headset
 const tidy = k => typeof k === 'string' ? k.trim().toLowerCase().replace(/[\s\u2010-\u2015_-]+/g, '-') : '';
@@ -22,9 +21,10 @@ export default {
     if (what === 'owner' && req.method === 'POST') { const o = req.headers.get('Origin'); if (!env.ORIGINS.split(',').includes(o)) return new Response('Not from the game', { status: 403 }); const key = (await req.text()).slice(0, 200); return new Response(await isOwner(key, env) ? 'yes' : 'no', { headers: { 'Access-Control-Allow-Origin': o, 'Cache-Control': 'no-store' } }); }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Floundering Ape room server. Play at https://steve75754.github.io/floundering-ape/');
     if (!env.ORIGINS.split(',').includes(req.headers.get('Origin'))) return new Response('Not from the game', { status: 403 });
-    const room = c => env.ROOM.get(env.ROOM.idFromName(c)), go = c => room(c).fetch(new Request('https://room/' + c, req));
+    const room = c => env.ROOM.get(env.ROOM.idFromName(c)), go = c => room(c).fetch(new Request('https://room/' + c, req)), no = (c, why) => room(c).fetch(new Request(`https://room/${c}/${why}`, req));
     if (what === 'join' && goodCode(code)) return go(code);
-    if (what === 'make') for (let i = 0; i < 5; i++) { const c = newCode(); if (await room(c).open(c)) return go(c); }
+    // players make up their own codes. The reason for a no has to come from a room, because the game can only hear rooms
+    if (what === 'make' && goodCode(code)) return easyCode(code) ? no(code, 'easy') : await room(code).open(code) ? go(code) : no(code, 'taken');
     return new Response('No such room', { status: 404 });
   },
 };
@@ -35,7 +35,8 @@ export class Room extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => { const s = await ctx.storage.get(['code', 'kicked', 'reports', 'night']); this.code = s.get('code') || null; this.kicked = s.get('kicked') || []; this.reports = s.get('reports') || {}; this.night = !!s.get('night'); });
   }
-  async open(code) { if (this.code) return false; this.code = code; await this.ctx.storage.put('code', code); await this.ctx.storage.setAlarm(Date.now() + 60e3); return true; }
+  // an empty room can be made again, with the same people still kicked from it
+  async open(code) { this.sweep(); if (this.code && (this.all().length || Date.now() - this.opened < 2000)) return false; this.opened = Date.now(); this.empty = 0; await this.ctx.storage.put('empty', 0); this.code = code; await this.ctx.storage.put('code', code); await this.ctx.storage.setAlarm(Date.now() + 60e3); return true; }
 
   // ---------- who is here ----------
   all() { return this.ctx.getWebSockets().map(ws => ({ ws, ...ws.deserializeAttachment() })).filter(p => !p.gone); }
@@ -53,7 +54,8 @@ export class Room extends DurableObject {
 
   async fetch(req) {
     const [a, b] = Object.values(new WebSocketPair()), now = Date.now(); this.ctx.acceptWebSocket(b); b.serializeAttachment({ at: now, blocks: [] });
-    this.sweep(); if (!this.code) this.end(b, 'NO ROOM WITH THAT CODE'); else if (this.all().length > FULL + 4) this.end(b, 'THE ROOM IS FULL');
+    this.sweep(); const no = { easy: 'TOO EASY TO GUESS. TRY ANOTHER CODE', taken: 'SOMEBODY IS USING THAT CODE' }[new URL(req.url).pathname.split('/')[2]];
+    if (no) this.end(b, no); else if (!this.code) this.end(b, 'NO ROOM WITH THAT CODE'); else if (this.all().length > FULL + 4) this.end(b, 'THE ROOM IS FULL');
     return new Response(null, { status: 101, webSocket: a });
   }
   // drop connections that never said hello or went silent

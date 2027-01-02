@@ -6,7 +6,7 @@ import { buildWorld, makeFrog, makeFish, makeMonkey, makeHat, tail, FROGS, SHOP,
 import { S, HAZE, merge, paint, at, tube, dye } from './surfaces.js';
 import { ruleLines, wrap } from './rules.js';
 import { blocky, boards, fit as fitText } from './retro.js';
-import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, randomName, nameText, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
+import { Computer, TABS, W as PW, H as PH, goodName, goodFur, goodSettings, START, nameText, furFrom, furHex, snapAngle, smoothSpeed } from './computer.js';
 import { badgeMesh, badgeNight } from './badges.js';
 import { badge, mayWear, earned, SECRETS } from './shared.js';
 import { Net } from './net.js';
@@ -30,7 +30,7 @@ addEventListener('resize', fit); fit();
 // ---------- saved progress ----------
 const save = { coins: 0, rod: 0, bag: [], seen: {}, bait: 0, luck: 0, hats: ['none', 'straw'], hat: 'straw', bananas: [], best: {}, quest: null, night: false, name: null, fur: null, set: null, id: null, blocks: [], agreed: false, badge: 'none', given: [], owner: false, wet: false, yanks: 0, secrets: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('monkey-lake') || '{}')); } catch {}
-if (!goodName(save.name)) save.name = randomName(); if (!goodFur(save.fur)) save.fur = furFrom(FUR); save.set = goodSettings(save.set); volume(save.set.volume);
+if (!goodName(save.name)) save.name = START; if (!goodFur(save.fur)) save.fur = furFrom(FUR); save.set = goodSettings(save.set); volume(save.set.volume);
 if (!/^[0-9a-f]{32}$/.test(save.id)) save.id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); // a random number, so a room knows you when you come back
 if (!Array.isArray(save.blocks)) save.blocks = []; if (!Array.isArray(save.given)) save.given = []; if (!Array.isArray(save.secrets)) save.secrets = []; if (!badge(save.badge)) save.badge = 'none'; save.yanks = Math.max(0, save.yanks | 0);
 const store = () => { try { localStorage.setItem('monkey-lake', JSON.stringify(save)); } catch {} drawInfo(); };
@@ -228,7 +228,7 @@ function roomSync() { pc.room = { guard: !!net.given?.includes('guard'), badges:
 function stopGame() { if (net.game?.mine) net.act('quit'); else modes.stop(); }
 function block(tag, on) { save.blocks = save.blocks.filter(t => t !== tag); if (on) save.blocks.push(tag); net.act('block', { tag, on }); store(); }
 if (net.ready) pc.online = (what, d) => {
-  if (what === 'make') { net.made = true; net.make(); } if (what === 'join') { net.made = false; net.join(d); } if (what === 'leave') net.leave(); if (what === 'mute') d.on ? muted.add(d.id) : muted.delete(d.id); if (what === 'block') block(d.id, d.on);
+  if (what === 'make') { net.made = true; net.make(d); } if (what === 'join') { net.made = false; net.join(d); } if (what === 'leave') net.leave(); if (what === 'mute') d.on ? muted.add(d.id) : muted.delete(d.id); if (what === 'block') block(d.id, d.on);
   if (what === 'report') { net.act('report', { tag: d.id, why: d.why }); block(d.id, true); } if (['kick', 'ban', 'unban'].includes(what)) net.act(what, { tag: d.id }); if (what === 'give') net.act('give', { tag: d.id, badge: d.badge, on: d.on }); if (what === 'desk' || what === 'endfirst') net.act(what); roomSync();
 };
 function together(dt, look) {

@@ -13,7 +13,7 @@ export class Net {
   get inside() { return this.state === 'in'; }
   // true, false, or null when the server cannot be reached
   async isOwner(key) { if (!this.ready || !key) return false; try { const r = await fetch(this.url.replace(/^ws/, 'http') + '/owner', { method: 'POST', body: key }); return r.ok ? await r.text() === 'yes' : null; } catch { return null; } }
-  make() { this.open('make'); }
+  make(code) { if (goodCode(code)) this.open('make/' + code); }
   join(code) { if (goodCode(code)) this.open('join/' + code); }
   open(path) {
     if (!this.ready) return; this.drop(); this.state = 'joining'; this.why = null; let ws; try { ws = this.ws = new this.Socket(this.url.replace(/^http/, 'ws') + '/' + path); } catch { return this.lost(); }

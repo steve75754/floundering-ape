@@ -18,7 +18,7 @@ Fishing derby, ring race, two kinds of tag, lava rising, banana rush, fish slap 
 Press X on the left controller to take the last fish out of your bag, and slap your friends with it.
 
 ## The computer
-A wooden computer in the games house. Press it with your hands to pick a name, change your fur color, and set turning, volume and comfort. Names are only picked from word lists, never typed. ROOM makes or joins a private room, and PLAYERS has mute, block and report. BADGES picks the badge on your chest.
+A wooden computer in the games house. Press it with your hands to type a name, change your fur color, and set turning, volume and comfort. Names can have cuss words, but slurs, hate and sexual words are refused (`src/shared.js`). ROOM makes or joins a private room with a code you make up, and PLAYERS has mute, block and report. BADGES picks the badge on your chest.
 
 ## Rules
 The code of conduct is on the big board by the start. The words are in `src/rules.js`. How playing together works, with reporting, kicking and banning, is in `MULTIPLAYER.md`.

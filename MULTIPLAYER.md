@@ -5,7 +5,8 @@ The room server is in `server/`, and `wrangler.jsonc` tells Cloudflare how to ru
 ## Basics
 - Private rooms only, joined with a code. No list of rooms, no strangers, no voice chat, no typed chat.
 - Friends see each other move, and fish, race and play tag together.
-- Names are only picked from the word lists.
+- Names are typed, up to 12 letters and numbers. Slurs, hate, sexual words and phone numbers are refused, by the game and by the server.
+- Whoever makes a room makes up its code, 5 to 8 letters or numbers. Codes that are easy to guess are refused, and two rooms cannot have the same one.
 - Six players fit in a room. An empty room is forgotten after about ten minutes.
 - Nothing personal is stored: no real names, emails or ages. A player is a random number made by their browser, and the server only keeps a scrambled copy.
 - In a room, the game buttons in the games house start a race, tag or derby for everybody.
