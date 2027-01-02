@@ -92,7 +92,7 @@ function village() {
   PLACES.museumAt = A.at(0, 1, 0); person('fig', A.at(3.6, 0, -2), A.yaw - .5); table(A, -3.6, 2, 1.8, .9); table(A, 3.6, 2, 1.8, .9); banana(...A.at(-3.6, .95, 2).toArray());
 
   const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Games');
-  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:stop', 3.7, .94, -4.3, 0, .9); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
+  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:slap', 3.15, 1.28, -4.3, 0, 1); button(L, 'mode:stop', 3.15, .6, -4.3, 0, 1); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
   person('bongo', L.at(-4.6, 0, -2.6), L.yaw + .5); for (const x of [-3.4, 3.4]) { table(L, x, 1.4); for (const k of [-.6, .6]) stool(L.at(x + k, 0, 2.3)); } banana(...L.at(0, 3.6, 1.8).toArray());
 
   // the computer: a plain wooden box with a screen (see computer.js)

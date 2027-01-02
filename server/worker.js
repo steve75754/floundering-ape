@@ -5,7 +5,7 @@ import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easy
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
-const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180 }; // seconds
+const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180, slap: 120 }; const TWO = ['tag', 'slap']; // seconds
 const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const goodTag = t => typeof t === 'string' && /^[0-9a-f]{16}$/.test(t);
 
@@ -77,6 +77,8 @@ export class Room extends DurableObject {
     if (m.t === 'report' && goodTag(m.tag) && WHYS.includes(m.why)) return this.report(me, m);
     if (m.t === 'night' && Date.now() - (this.rang || 0) > 2500) { this.rang = Date.now(); this.night = !!m.on; this.ctx.storage.put('night', this.night); return this.tell({ t: 'night', on: this.night }, me); }
     if (m.t === 'fish') return this.fish(me, m, r);
+    if (m.t === 'slapped') return this.slapped(me, m.n);
+    if (m.t === 'dunked') return this.dunked(me);
     if (m.t === 'start') return this.start(me, m.m);
     if (m.t === 'quit') return this.out(p.n, true);
     // dock guards can kick, but not each other and never the owner. The list is asked every time, so taking the badge away works at once
@@ -130,10 +132,10 @@ export class Room extends DurableObject {
 
   // ---------- games, with the server as referee ----------
   start(me, m) {
-    if (this.game || !LONG[m]) return; const l = this.here(); if (m === 'tag' && l.length < 2) return this.send(me.ws, { t: 'say', s: 'TAG NEEDS TWO PLAYERS' });
+    if (this.game || !LONG[m]) return; const l = this.here(); if (TWO.includes(m) && l.length < 2) return this.send(me.ws, { t: 'say', s: `${m === 'tag' ? 'TAG' : 'SLAP BATTLE'} NEEDS TWO PLAYERS` });
     this.game = { m, on: false, t: Date.now(), in: Object.fromEntries(l.map(p => [p.n, 0])), done: {}, it: null }; this.tell({ t: 'start', m, n: me.n }); this.timer = setInterval(() => this.tick(), 500); this.tick();
   }
-  out(n, quit) { const g = this.game; if (!g || g.in[n] === undefined) return; delete g.in[n]; if (quit) { const p = this.here().find(p => p.n === n); if (p) this.send(p.ws, { t: 'out' }); } const left = Object.keys(g.in).map(Number); if (left.length < (g.m === 'tag' ? 2 : 1)) return this.finish(); if (g.it === n) this.tagged(left[Math.random() * left.length | 0]); }
+  out(n, quit) { const g = this.game; if (!g || g.in[n] === undefined) return; delete g.in[n]; if (quit) { const p = this.here().find(p => p.n === n); if (p) this.send(p.ws, { t: 'out' }); } const left = Object.keys(g.in).map(Number); if (left.length < (TWO.includes(g.m) ? 2 : 1)) return this.finish(); if (g.it === n) this.tagged(left[Math.random() * left.length | 0]); }
   tagged(n) { const g = this.game; g.was = g.it; g.it = n; g.safe = Date.now() + 2000; }
   tick() {
     const g = this.game; if (!g) return clearInterval(this.timer); const now = Date.now(), s = (now - g.t) / 1000;
@@ -141,6 +143,13 @@ export class Room extends DurableObject {
     else { if (g.it) g.in[g.it] += .5; const n = Object.keys(g.in).length; if (s >= LONG[g.m] || (g.m === 'race' && (Object.keys(g.done).length >= n || (g.first && now - g.first > 60e3)))) return this.finish(); }
     this.tell({ t: 'g', m: g.m, on: g.on, left: Math.max(0, Math.ceil((g.on ? LONG[g.m] : WAIT) - (Date.now() - g.t) / 1000)), it: g.it, r: g.in, done: g.done });
   }
+  // slap battle. Whoever gets slapped says so, because only their own game knows it for sure. The server checks that it could be true.
+  slapped(me, by) {
+    const g = this.game, now = Date.now(); if (g?.m !== 'slap' || !g.on || by === me.n || g.in[by] === undefined || g.in[me.n] === undefined) return; const q = this.here().find(q => q.n === by), a = this.pose.get(by), b = this.pose.get(me.n), h = (g.hit ||= {})[me.n];
+    if (!q || !(q.hold >= 0) || this.hidden(q, me) || !a || !b || Math.hypot(...[0, 1, 2].map(i => a.d[i] - b.d[i])) > 3 || (h && now - h.t < 1500)) return; g.hit[me.n] = { by, t: now }; g.in[by]++; this.tell({ t: 'pt', by, n: me.n, k: 1 });
+  }
+  // into the water after a slap: two more for whoever did it
+  dunked(me) { const g = this.game, h = g?.hit?.[me.n]; if (!g?.on || !h || h.wet || Date.now() - h.t > 6000 || g.in[h.by] === undefined) return; h.wet = true; g.in[h.by] += 2; this.tell({ t: 'pt', by: h.by, n: me.n, k: 2 }); }
   play(me, d, now) {
     const g = this.game; if (!g?.on || g.in[me.n] === undefined) return;
     if (g.m === 'race' && g.in[me.n] < RINGS.length) { const [x, z] = RINGS[g.in[me.n]]; if (Math.hypot(d[0] - x, d[2] - z) < 2.3 && ++g.in[me.n] === RINGS.length) { g.done[me.n] = +((now - g.t) / 1000).toFixed(1); g.first ||= now; } }

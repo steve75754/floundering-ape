@@ -15,7 +15,7 @@ A VR fishing game for the Quest browser. You are a monkey, and you move by swing
 ## Game modes (start them in the games house)
 Fishing derby, ring race, two kinds of tag, lava rising, banana rush, fish slap and the big lap around the whole map. Press B to stop a game.
 
-Press X on the left controller to take the last fish out of your bag, and slap your friends with it.
+Press X on the left controller to take the last fish out of your bag, and slap your friends with it. SLAP BATTLE in the games house is two minutes of that: a slap is 1 point, and 2 more if they land in the water.
 
 ## The computer
 A wooden computer in the games house. Press it with your hands to type a name, change your fur color, and set turning, volume and comfort. Names can have cuss words, but slurs, hate and sexual words are refused (`src/shared.js`). ROOM makes or joins a private room with a code you make up, and PLAYERS has mute, block and report. BADGES picks the badge on your chest.

@@ -131,7 +131,7 @@ function upgrade() { const n = RODS[save.rod + 1]; if (!n) return say('You alrea
 // ---------- every button in the world ----------
 const BAIT = [['Worms', 60], ['Glow Worms', 220], ['Banana Bait', 700]], LUCK = [['Lucky Clover', 250], ['Moon Charm', 900], ['Golden Flounder Charm', 2500]];
 const HATN = { straw: ['Straw Hat', 0], party: ['Party Hat', 50], mushroom: ['Toadstool Cap', 150], pirate: ['Pirate Hat', 300], wizard: ['Wizard Hat', 600], fish: ['Fish Hat', 1000], crown: ['Golden Crown', -1], bucket: ['The Bucket', -1], none: ['No hat', 0] };
-const FLY = { village: 'Village', cove: 'Cove', swamp: 'Swamp', cave: 'Cave', frost: 'Frost Peak', ember: 'Volcano', ruins: 'Ruins', island: 'Island' }, MODE = { derby: ['Fishing Derby', b => b ? `best: ${b}` : '3 minutes'], race: ['Ring Race', b => b ? `best: ${b} s` : 'gold: 60 s'], hunt: ['Tag: catch them', b => b ? `best: ${b} s` : 'you are it'], run: ['Tag: run away', b => b ? `best: ${b} s` : 'last 75 s'], lava: ['Lava Rising', b => b ? `best: ${b} s` : 'climb!'], grab: ['Banana Rush', b => b ? `best: ${b}` : '75 seconds'], frenzy: ['Fish Slap', b => b ? `best: ${b}` : '60 seconds'], lap: ['The Big Lap', b => b ? `best: ${b} s` : 'gold: 150 s'], stop: ['Stop game', () => 'or press B'] };
+const FLY = { village: 'Village', cove: 'Cove', swamp: 'Swamp', cave: 'Cave', frost: 'Frost Peak', ember: 'Volcano', ruins: 'Ruins', island: 'Island' }, MODE = { derby: ['Fishing Derby', b => b ? `best: ${b}` : '3 minutes'], race: ['Ring Race', b => b ? `best: ${b} s` : 'gold: 60 s'], hunt: ['Tag: catch them', b => b ? `best: ${b} s` : 'you are it'], run: ['Tag: run away', b => b ? `best: ${b} s` : 'last 75 s'], lava: ['Lava Rising', b => b ? `best: ${b} s` : 'climb!'], grab: ['Banana Rush', b => b ? `best: ${b}` : '75 seconds'], frenzy: ['Fish Slap', b => b ? `best: ${b}` : '60 seconds'], slap: ['Slap Battle', () => 'with friends'], lap: ['The Big Lap', b => b ? `best: ${b} s` : 'gold: 150 s'], stop: ['Stop game', () => 'or press B'] };
 function newQuest() { const l = FISH.filter(f => !f.sly && !f.hidden && !f.pull && f.zone !== 'night' && f.name !== save.quest?.name), f = l[Math.random() * l.length | 0]; save.quest = { name: f.name, pay: Math.round(25 + (f.kg[0] + f.kg[1]) * f.price * .9) }; } if (!save.quest) newQuest();
 const WHERE = { shallow: 'the lake', deep: 'the deep lake', falls: 'the waterfall', pond: 'the secret pond', cove: 'the cove', swamp: 'the swamp', cave: 'the cave', frost: 'the frozen lake', ember: 'the volcano', ruins: 'the old ruins', island: 'the sea by the island' };
 const worth = () => save.bag.reduce((a, f) => a + f.value, 0), bananaN = world.places.bananas.length;
@@ -143,7 +143,7 @@ function define(id) {
   if (k === 'bag') return [grey, () => [`${save.coins} fish bits`, `${save.bag.length} fish in bag`], () => say(`${save.coins} fish bits. ${save.bananas.length} of ${bananaN} golden bananas`)];
   if (k === 'charm') return [plum, () => { const n = LUCK[save.luck]; return n ? [n[0], `${n[1]} fish bits`] : ['All charms', 'you own them']; }, () => { const n = LUCK[save.luck]; if (!n) return say('You have every charm'); if (pay(n[1], `${n[0]}! Rare fish will find you`)) { save.luck++; store(); } }];
   if (k === 'hat') return [save.hat === x ? teal : plum, () => [HATN[x][0], save.hat === x ? 'wearing it' : save.hats.includes(x) ? 'put it on' : x === 'crown' ? `${save.bananas.length}/${bananaN} bananas` : x === 'bucket' ? `${save.secrets.length}/${SECRETS} secrets` : `${HATN[x][1]} fish bits`], () => { if (!save.hats.includes(x)) { if (x === 'bucket') { sfx.no(); return say('Only for somebody who knows every secret'); } if (x === 'crown') { sfx.no(); return say(`Find all ${bananaN} golden bananas to earn the crown`); } if (!pay(HATN[x][1], `${HATN[x][0]}! Look in the mirror`)) return; save.hats.push(x); } save.hat = x; dress(); store(); }];
-  if (k === 'mode') return [x === 'stop' ? grey : { derby: teal, race: gold, hunt: red, run: plum, lava: red, grab: gold, frenzy: teal, lap: plum }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? stopGame() : net.inside && ['derby', 'race', 'hunt', 'run'].includes(x) ? net.act('start', { m: x === 'derby' || x === 'race' ? x : 'tag' }) : modes.start(x)];
+  if (k === 'mode') return [x === 'stop' ? grey : { derby: teal, race: gold, hunt: red, run: plum, lava: red, grab: gold, frenzy: teal, lap: plum, slap: red }[x], () => [MODE[x][0], MODE[x][1](save.best[x])], () => x === 'stop' ? stopGame() : x === 'slap' && !net.inside ? say('You need a friend. Make a room at the computer', 4) : net.inside && ['derby', 'race', 'hunt', 'run', 'slap'].includes(x) ? net.act('start', { m: x === 'hunt' || x === 'run' ? 'tag' : x }) : modes.start(x)];
   if (k === 'quest') return [gold, () => [`I need: ${save.quest.name}`, `${save.quest.pay} fish bits`], () => say(`Look in ${WHERE[FISH.find(f => f.name === save.quest.name).zone]}`, 4)];
   if (k === 'give') return [red, () => ['Give fish', save.bag.some(f => f.name === save.quest.name) ? 'you have it!' : 'not in bag'], () => { const i = save.bag.findIndex(f => f.name === save.quest.name); if (i < 0) { sfx.no(); return say(`Bring me a ${save.quest.name}`); } save.bag.splice(i, 1); save.coins += save.quest.pay; sfx.win(); say(`Thanks! +${save.quest.pay} fish bits`, 4); newQuest(); store(); }];
   if (k === 'rune') return [grey, () => [x.toUpperCase(), ''], () => rune(x)];
@@ -198,11 +198,11 @@ const pc = new Computer(save, what => { saveSoon = .6; if (what === 'fur') dyed 
 // ---------- playing together ----------
 const muted = new Set(), looks = () => ({ name: save.name, fur: save.fur, hat: save.hat, rod: save.rod, badge: save.badge, hold: slapper ? slapper.kind : -1 }); let sentLooks = '', lookT = 0, poseT = 0, pushT = 0;
 // X takes the last fish out of your bag, to slap friends with. It goes back in the bag afterwards.
-let slapper = null, slapT = 0, keeperOw = 0;
+let battle = false, swingT = 0, slapper = null, slapT = 0, keeperOw = 0;
 function slapAway() { if (!slapper) return; slapper.root.removeFromParent(); slapper.root.traverse(m => m.geometry?.dispose()); slapper = null; lookT = 1; }
 function slapOut() {
-  if (slapper) { slapAway(); return say('Fish back in the bag', 1.5); } const f = save.bag.at(-1), kind = f ? FISH.findIndex(k => k.name === f.name) : -1; if (kind < 0) { sfx.no(); return say('Catch a fish first. Then you can slap with it'); }
-  const len = SLAP(FISH[kind]); slapper = new HeldFish(makeFish({ ...FISH[kind], len }), len); slapper.kind = kind; slapper.name = f.name; scene.add(slapper.root); rodOut = false; fishing.reset(); lookT = 1; sfx.plop(); say(`${f.name} ready! Swing it at somebody`, 3);
+  if (slapper) { slapAway(); return say('Fish back in the bag', 1.5); } const loan = battle && !save.bag.length, f = loan ? FISH[1] : save.bag.at(-1), kind = f ? FISH.findIndex(k => k.name === f.name) : -1; if (kind < 0) { sfx.no(); return say('Catch a fish first. Then you can slap with it'); }
+  const len = SLAP(FISH[kind]); slapper = new HeldFish(makeFish({ ...FISH[kind], len }), len); slapper.kind = kind; slapper.name = f.name; slapper.loan = loan; scene.add(slapper.root); rodOut = false; fishing.reset(); lookT = 1; sfx.plop(); say(`${f.name} ready! Swing it at somebody`, 3);
 }
 const splash = new Splash(merge([paint('wet', new THREE.BoxGeometry(1, 1, 1), 0xb9d3d6, null, { fade: 0 })]).children[0]); scene.add(splash.mesh);
 const spots = { water: waterAt, solid: p => { focus(p); const d = query(p); focus(player.head); return d; } }, splashAt = (p, big) => { splash.make(p, big); if (p.distanceTo(player.head) < 20) sfx.splash(); };
@@ -210,16 +210,17 @@ let myHat = null, shoved = 0, sorry = 0, shover = '', slapped = null, lastFall =
 const friends = new Friends(scene, { hat: makeHat, world: spots, splash: splashAt, hand: makeHand, arm: makeArm, body: hat => makeMonkey({ hat, arms: false, lite: true }), fish: makeFish, rod: makeRod, bobber: makeBob, panel, floor: p => { focus(p); const y = player.floor(p); focus(player.head); return y; }, dye: (m, fur) => dye(m, FUR, furHex(fur)) });
 const ownerKey = () => { try { return localStorage.getItem('ape-owner') || undefined; } catch {} };
 const net = new Net({ url: window.ROOMS || undefined, me: () => { sentLooks = JSON.stringify(looks()); return { id: save.id, ...looks(), blocks: save.blocks.slice(-40), key: ownerKey(), vr: xr() }; }, on: (e, m) => {
-  const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40] };
+  const quiet = m?.tag && (save.blocks.includes(m.tag) || muted.has(m.tag)), COINS = { race: [150, 80, 40], derby: [200, 90, 40], slap: [120, 60, 30] };
   if (e === 'in') { modes.stop(true); pc.code = ''; pc.view = null; say(m.badKey ? 'In the room. The owner key is wrong' : `You are in room ${net.code}`, 4); sfx.win(); if (net.made) net.act('night', { on: save.night }); else if (m.night !== save.night) setNight(m.night); net.made = false; save.owner = net.owner; if (net.given?.includes('first') && !save.given.includes('first')) { say('You got the FIRST CAST badge for playing early! Put it on at the computer', 7); sfx.win(); } gotBadges(); }
   if (e === 'given') { gotBadges(); for (const b of m.fresh) { say(`The owner gave you the ${badge(b).name} badge`, 6); sfx.win(); } }
   if (e === 'came') { friends.add(m); if (!quiet) { say(`${nameText(m.name)} is here`); sfx.tap(.5); } } if (e === 'changed') { const o = friends.all.get(m.n)?.p, l = p => p && [p.name, p.fur, p.hat, p.rod, p.badge].join(); if (l(o) === l(m)) friends.hold(m); else friends.add(m); } if (e === 'gone') { friends.remove(m); if (!quiet) say(`${nameText(m.name)} left`); }
   if (e === 'left') { friends.clear(); pc.view = null; pc.note = m || ''; say(m || 'You left the room', 4); } if (e === 'say') say(m);
   if (e === 'fish' && !save.blocks.includes(m.p.tag) && !muted.has(m.p.tag)) say(`${nameText(m.p.name)} caught a ${m.name}, ${m.kg.toFixed(1)} kg`);
   if (e === 'night' && m !== save.night) { ring = 2.5; sfx.bell(); setNight(m); store(); }
-  if (e === 'start') say(`${net.who(m.n)} started ${{ race: 'a race. First ring is by the village', tag: 'tag', derby: 'a fishing derby' }[m.m]}`, 5); if (e === 'go') { sfx.ring(); say('GO!', 1.5); } if (e === 'ring') sfx.ring();
+  if (e === 'start') say(`${net.who(m.n)} started ${{ race: 'a race. First ring is by the village', tag: 'tag', derby: 'a fishing derby', slap: 'a SLAP BATTLE. Meet on the dock! Slap +1, in the water +2' }[m.m]}`, 7); if (e === 'go') { sfx.ring(); say('GO!', 1.5); } if (e === 'ring') sfx.ring();
   if (e === 'it') { sfx.warn(); buzz(0, 1, 300); buzz(1, 1, 300); say('You are it! Touch somebody', 3); } if (e === 'tag' && m.n !== net.n) { sfx.tag(); say(`${net.who(m.n)} is it`, 2); } if (e === 'out') say('You left the game');
-  if (e === 'end') { const i = m.rank.findIndex(q => q[0] === net.n), n = m.rank.length; if (i < 0 || n < 2) { if (i >= 0) say('Game over'); } else { const won = m.m === 'tag' ? (i < n - 1 ? 60 : 0) : m.m === 'race' && m.rank[i][1] === null || m.m === 'derby' && !m.rank[i][1] ? 0 : COINS[m.m][i] || 0; say(`You came number ${i + 1} of ${n}${won ? `. +${won} fish bits` : ''}`, 6); if (won) { save.coins += won; sfx.win(); store(); } } }
+  if (e === 'pt' && m.by === net.n && m.k === 2) { sfx.win(); say(`SPLASH! ${net.who(m.n)} went in. +2`, 2.5); }
+  if (e === 'end') { const i = m.rank.findIndex(q => q[0] === net.n), n = m.rank.length; if (i < 0 || n < 2) { if (i >= 0) say('Game over'); } else { const won = m.m === 'tag' ? (i < n - 1 ? 60 : 0) : m.m === 'race' && m.rank[i][1] === null || ['derby', 'slap'].includes(m.m) && !m.rank[i][1] ? 0 : COINS[m.m][i] || 0; say(`You came number ${i + 1} of ${n}${won ? `. +${won} fish bits` : ''}`, 6); if (won) { save.coins += won; sfx.win(); store(); } } }
   roomSync();
 } });
 // the server decides which given badges are yours
@@ -232,12 +233,14 @@ if (net.ready) pc.online = (what, d) => {
   if (what === 'report') { net.act('report', { tag: d.id, why: d.why }); block(d.id, true); } if (['kick', 'ban', 'unban'].includes(what)) net.act(what, { tag: d.id }); if (what === 'give') net.act('give', { tag: d.id, badge: d.badge, on: d.on }); if (what === 'desk' || what === 'endfirst') net.act(what); roomSync();
 };
 function together(dt, look) {
+  // in a slap battle everybody gets a fish. If your bag is empty you borrow one
+  const b = !!net.game?.mine && net.game.m === 'slap'; if (b !== battle) { battle = b; if (b) { if (!slapper) slapOut(); } else if (slapper?.loan) slapAway(); }
   if (!net.inside) return; const H = player.head;
   if (playing && (poseT += dt) > .08) { poseT = 0; const B = fishing.state !== 'idle' ? bob.position : tmp.set(0, 0, 0), flags = (hands[0].visible ? 1 : 0) + (hands[1].visible ? 2 : 0) + (rod.visible ? 4 : 0) + (rod.visible && fishing.state !== 'idle' ? 8 : 0), L = hands.map((h, i) => h.visible ? h.position : arms[i].position); net.pose([H.x, H.y, H.z, Math.atan2(look.x, look.z), pitch, L[0].x, L[0].y, L[0].z, L[1].x, L[1].y, L[1].z, ...hands[0].quaternion.toArray(), ...hands[1].quaternion.toArray(), flags, B.x, B.y, B.z].map(v => Math.round(v * 1000) / 1000)); }
   if ((lookT += dt) > 1) { lookT = .5; const l = JSON.stringify(looks()); if (l !== sentLooks) { sentLooks = l; net.act('look', looks()); } }
   friends.update(dt, H, p => save.blocks.includes(p.tag), net.game?.on ? net.game.it : 0);
   const got = friends.knock(player.hands, slapper); if (got) { sfx.slap(); buzz(1, 1, 150); say(`SLAP! You got ${nameText(got.p.name)}`, 2); }
-  if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { const F = friends.fish, K = F ? F.power * 1.2 : 1; pushT = F ? 2 : 1; shoved = 3; slapped = F ? FISH[friends.by.hold]?.name : null; if (F) { sfx.slap(); say(`${nameText(friends.by.name)} slapped you with ${/^The/.test(slapped) ? '' : /^[AEIOU]/.test(slapped) ? 'an ' : 'a '}${slapped}!`, 3); } shover = nameText(friends.by.name); myHat?.fly(H, d); player.vel.addScaledVector(d, (xr() ? 3.6 : 5) * K); player.vel.y += 2.2 * K; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
+  if ((pushT -= dt) <= 0 && playing && !player.flight) { const d = friends.push(H); if (d) { const F = friends.fish, K = F ? F.power * 1.2 : 1; pushT = F ? 2 : 1; shoved = 3; slapped = F ? FISH[friends.by.hold]?.name : null; if (F && battle) net.act('slapped', { n: friends.by.n }); if (F) { sfx.slap(); say(`${nameText(friends.by.name)} slapped you with ${/^The/.test(slapped) ? '' : /^[AEIOU]/.test(slapped) ? 'an ' : 'a '}${slapped}!`, 3); } shover = nameText(friends.by.name); myHat?.fly(H, d); player.vel.addScaledVector(d, (xr() ? 3.6 : 5) * K); player.vel.y += 2.2 * K; sfx.tap(1); buzz(0, .8, 120); buzz(1, .8, 120); } }
 }
 const pcScreen = panel(PW, PH, PCW); pcScreen.position.set(PC.x, PC.y, PC.z); pcScreen.rotation.y = PC.yaw; scene.add(pcScreen);
 const pcKeys = TABS.map((t, i) => { const g = merge([paint('wood', new THREE.BoxGeometry(.235, .17, .14), 0xb39a7c)]), l = panel(216, 150, .222); l.position.z = .072; g.add(l); g.l = l; g.position.set((i - (TABS.length - 1) / 2) * 1.5 / TABS.length, -PCH / 2 - .18, .02); pcScreen.add(g); return g; });
@@ -270,7 +273,7 @@ function pcTap(x, y, far) { // where a tap on the glass lands on the computer, o
   if (!pcScreen.visible) return null; pcRay.setFromCamera(tmp.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0), camera); const o = pcRay.ray.origin, d = pcRay.ray.direction, n = new V(Math.sin(PC.yaw), 0, Math.cos(PC.yaw)), k = d.dot(n); if (k > -.1) return null;
   const t = pcScreen.position.clone().sub(o).dot(n) / k; if (t < 0 || t > far) return null; const s = pcSpot(o.clone().addScaledVector(d, t)); return s[0] < -20 || s[0] > PW + 20 || s[1] < -60 || s[1] > KEY[1] + 20 ? null : s;
 }
-function useComputer(on) { if (pcUse === on) return; pcUse = on; mouse = false; for (const k in keys) keys[k] = false; stick.x = stick.z = 0; fishing.reset(); for (const b of ['bRod', 'bJump', 'bHold', 'bGrab']) $(b).hidden = on; $('tipm').hidden = on; $('bAway').hidden = !on; if (on) { msgT = 0; sfx.tap(.5); } }
+function useComputer(on) { if (pcUse === on) return; pcUse = on; mouse = false; for (const k in keys) keys[k] = false; stick.x = stick.z = 0; fishing.reset(); for (const b of ['bRod', 'bJump', 'bHold', 'bGrab', 'bFish']) $(b).hidden = on; $('tipm').hidden = on; $('bAway').hidden = !on; if (on) { msgT = 0; sfx.tap(.5); } }
 function pcHold() { // stand still, straight in front, far enough away to see all of it
   if (xr() || !pcScreen.visible) return useComputer(false); const t = Math.tan(camera.fov * Math.PI / 360), d = Math.min(3, Math.max(.84 / (t * camera.aspect), .68 / t)); player.pos.x = PC.x + Math.sin(PC.yaw) * d; player.pos.z = PC.z + Math.cos(PC.yaw) * d; player.vel.x = player.vel.z = 0; player.yaw = PC.yaw; pitch = Math.atan2(PC.y - .13 - player.pos.y - 1.2, d);
 }
@@ -379,7 +382,7 @@ if (touch) {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   const press = (id, down, lift = () => {}) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { b.classList.remove('on'); lift(); }); b.addEventListener('contextmenu', e => e.preventDefault()); };
   press('bRod', () => mouse = true, () => mouse = false); press('bJump', () => keys.Space = true, () => keys.Space = false);
-  press('bHold', () => keys.KeyE = true, () => keys.KeyE = false); press('bGrab', interact); press('bBuy', () => stopGame()); press('bAway', () => useComputer(false));
+  press('bHold', () => keys.KeyE = true, () => keys.KeyE = false); press('bFish', () => playing && slapOut()); press('bGrab', interact); press('bBuy', () => stopGame()); press('bAway', () => useComputer(false));
 } let playing = false;
 cv.addEventListener('mousedown', () => { if (!playing || touch) return; if (document.pointerLockElement !== cv) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} } mouse = true; });
 addEventListener('mouseup', () => mouse = false);
@@ -433,7 +436,7 @@ function frame(now, xf) {
     if (rodOut) grips[1] = false;    // that hand is busy with the rod
     player.deskHold = false; focus(player.head); player.update(dt, headL, local, grips);
   } else if (!xr()) {
-    headL.set(0, 1.2, 0); trig = mouse && playing; rodOut = !slapper;
+    headL.set(0, 1.2, 0); trig = mouse && playing; rodOut = !slapper; swingT -= dt; if (slapper && trig && !was.trig && swingT < -.25) swingT = .4;
     tmp.set((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), 0, (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)).normalize().add(tmp2.set(stick.x, 0, stick.z)).applyAxisAngle(UP, player.yaw);
     if (touch && playing && !pcTold && pcScreen.visible && player.head.distanceTo(pcScreen.position) < 5) { pcTold = true; say('Tap the computer to use it', 5); }
     if (pcUse) pcHold();
@@ -442,7 +445,7 @@ function frame(now, xf) {
       player.deskHold = !!keys.KeyE && near && !keys.Space;
       if (!fishing.pulling) { const k = 1 - Math.exp(-(player.grounded ? 12 : 4) * dt), sp = player.swimming ? 2.6 : 4.6; if (tmp.lengthSq() || player.grounded) { player.vel.x += (tmp.x * sp - player.vel.x) * k; player.vel.z += (tmp.z * sp - player.vel.z) * k; } }
       if (keys.Space && (player.grounded || deskTouch || player.swimming) && player.vel.y < 1) { player.vel.y = 5.6; sfx.tap(.5); }
-      if (touch) { $('bBuy').hidden = !modes.name && !net.game?.mine; const nb = nearButton(); const l = { idle: 'Cast', flying: '...', bite: 'HOOK!' }[fishing.state] || 'Reel', g = nb ? 'Press' : 'Grab'; if ($('bRod').textContent !== l) $('bRod').textContent = l; if ($('bGrab').textContent !== g) $('bGrab').textContent = g; }
+      if (touch) { $('bBuy').hidden = !modes.name && !net.game?.mine; const nb = nearButton(); const l = slapper ? 'Slap' : { idle: 'Cast', flying: '...', bite: 'HOOK!' }[fishing.state] || 'Reel', g = nb ? 'Press' : 'Grab', fi = slapper ? 'Rod' : 'Fish'; if ($('bFish').textContent !== fi) $('bFish').textContent = fi; if ($('bRod').textContent !== l) $('bRod').textContent = l; if ($('bGrab').textContent !== g) $('bGrab').textContent = g; }
       deskTouch = !!keys.KeyE && near;
     }
     focus(player.head); player.update(dt, headL, [null, null], [false, false]);
@@ -455,12 +458,12 @@ function frame(now, xf) {
   player.hands.forEach((h, i) => {
     const m = hands[i], k = i ? 1 : -1; m.visible = arms[i].visible = !xr() || !!h.last;
     if (xr()) { if (h.last) m.position.copy(h.last); m.quaternion.copy(yawQ).multiply(handQ[i]); }
-    else { const s = Math.sin(now * .012) * Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 4) * .12 * k; m.position.copy(player.head).addScaledVector(look, .5 + s).addScaledVector(side, k * .3 * Math.min(1, camera.aspect * 1.3)); m.position.y -= .28; m.quaternion.copy(yawQ).multiply(headQ); if (player.deskHold && !i) m.position.addScaledVector(look, .15); }
+    else { const s = Math.sin(now * .012) * Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 4) * .12 * k; m.position.copy(player.head).addScaledVector(look, .5 + s).addScaledVector(side, k * .3 * Math.min(1, camera.aspect * 1.3)); m.position.y -= .28; m.quaternion.copy(yawQ).multiply(headQ); if (player.deskHold && !i) m.position.addScaledVector(look, .15); if (i && swingT > 0) { const t = 1 - swingT / .4, x = t < .3 ? t / .3 * .45 : .45 - (t - .3) / .7 * 1.15; m.position.addScaledVector(side, x).addScaledVector(look, .12); m.position.y += .12; } } // a slap with the button: back a bit, then across
     tmp.copy(player.head).addScaledVector(side, k * .17); tmp.y -= .26; bend(arms[i], tmp, m.position, side.clone().multiplyScalar(k), flat.clone().negate());
     if (h.tap > .05) { sfx.tap(h.tap); buzz(i, .2 + h.tap * .5, 30); }
   });
   if (slapper) { // gone once the fish is sold or given away
-    if (!save.bag.some(f => f.name === slapper.name)) slapAway(); else { slapper.update(dt, hands[1].position, hands[1].quaternion, hands[1].visible && playing); slapT -= dt; if (player.flight) slapper.v.set(0, 0, 0); } }
+    if (!slapper.loan && !save.bag.some(f => f.name === slapper.name)) slapAway(); else { slapper.update(dt, hands[1].position, hands[1].quaternion, hands[1].visible && playing, player.head); slapT -= dt; if (player.flight) slapper.v.set(0, 0, 0); } }
   body.position.copy(player.head); body.rotation.y = Math.atan2(-flat.x, -flat.z);
 
   // rod and line
@@ -514,7 +517,7 @@ function frame(now, xf) {
   if (player.swimming !== wet) {
     wet = player.swimming; const w = wet ? waterAt(player.head) : null; if (w !== null && (shoved > 0 || lastFall > 2.5)) splashAt(player.head.clone().setY(w), shoved > 0 ? 1 : .5); else sfx.splash();
     // a few coins to say sorry, at most once a minute so nobody gets rich from it
-    if (wet && shoved > 0) { if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} ${slapped ? 'slapped' : 'shoved'} you in! Have ${SORRY} fish bits`, 4); sfx.win(); } else say(`${shover} ${slapped ? 'slapped' : 'shoved'} you in!`, 3); shoved = 0; }
+    if (wet && shoved > 0) { if (slapped && battle) net.act('dunked'); if (sorry <= 0) { sorry = 60; save.coins += SORRY; store(); say(`${shover} ${slapped ? 'slapped' : 'shoved'} you in! Have ${SORRY} fish bits`, 4); sfx.win(); } else say(`${shover} ${slapped ? 'slapped' : 'shoved'} you in!`, 3); shoved = 0; }
   }
 
   // messages

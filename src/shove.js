@@ -1,6 +1,6 @@
 // The fun part of rule 7: blocky splashes, and a hat that flies off and floats.
 import * as THREE from 'three';
-const V = THREE.Vector3, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new V(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+const V = THREE.Vector3, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new V(), rel = new V(), ZERO = new V(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // all the splashes in the game are one mesh of little cubes, so they are drawn in one go
 export class Splash {
@@ -48,11 +48,12 @@ export const shoves = (h, v, head, top = 15) => { const l = v.length(); return l
 export const SLAP = f => Math.max(.4, Math.min(.95, f.len)); // how long it is in your hand
 export class HeldFish {
   constructor(mesh, len) { this.root = new THREE.Group(); mesh.rotation.y = Math.PI; mesh.position.z = -len * .45; this.root.add(mesh); this.len = len; this.power = .8 + len * .45; this.pts = [new V(), new V()]; this.v = new V(); this.old = null; this.flop = this.out = 0; }
-  update(dt, hand, turn, show) {
+  // body: the holder's head. Only swinging counts, not running or falling with a fish in your hand
+  update(dt, hand, turn, show, body = ZERO) {
     this.root.visible = show; if (!show) { this.old = null; this.out = 0; this.v.set(0, 0, 0); return; }
     this.flop += dt * 14; this.out += dt; this.root.position.copy(hand); this.root.quaternion.copy(turn).multiply(q.setFromEuler(e.set(.35, Math.sin(this.flop) * .1, 0)));
     for (const [i, k] of [[0, .35], [1, .8]]) this.pts[i].set(0, 0, -this.len * k).applyQuaternion(this.root.quaternion).add(hand);
-    const p = this.pts[1]; if (this.old) { s.subVectors(p, this.old).divideScalar(Math.max(dt, .004)); if (s.length() < 40) this.v.lerp(s, .6); else this.v.set(0, 0, 0); } (this.old ||= new V()).copy(p);
+    const p = rel.subVectors(this.pts[1], body); if (this.old) { s.subVectors(p, this.old).divideScalar(Math.max(dt, .004)); if (s.length() < 40) this.v.lerp(s, .6); else this.v.set(0, 0, 0); } (this.old ||= new V()).copy(p);
   }
   hits(head) { return this.out > .35 && this.pts.some(p => shoves(p, this.v, head, 30)); }
 }
