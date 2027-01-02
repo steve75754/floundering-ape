@@ -91,9 +91,10 @@ function village() {
   const A = house({ x: -16, z: 43, w: 11, d: 9, turns: 1, h: 3.4, roof: 0x6b7070 }); shopSign(A, 'Fish Museum');
   for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { const p = A.at(-4.5 + i * 1.5, 2.55 - r * .95, -4.28); (PLACES.museum ||= []).push({ x: p.x, y: p.y, z: p.z, yaw: A.yaw }); A.board(-4.5 + i * 1.5, 2.55 - r * .95, -4.37, 1.36, .82, .05, 0x5d4a3c); }
   for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const p = A.at(-5.28, 2.55 - r * .95, -3.1 + i * 1.5); PLACES.museum.push({ x: p.x, y: p.y, z: p.z, yaw: A.yaw + Math.PI / 2 }); A.board(-5.37, 2.55 - r * .95, -3.1 + i * 1.5, .05, .82, 1.36, 0x5d4a3c); }
+  PLACES.posters = [[A, 4.5], [T, -3.78]].map(([K, x]) => { const p = K.at(x, 1.6, K.d / 2 + .2); return { x: p.x, y: p.y, z: p.z, yaw: K.yaw }; });
   PLACES.museumAt = A.at(0, 1, 0); person('fig', A.at(3.6, 0, -2), A.yaw - .5); table(A, -3.6, 2, 1.8, .9); table(A, 3.6, 2, 1.8, .9); banana(...A.at(-3.6, .95, 2).toArray());
 
-  const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Games');
+  const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Games'); { const p = L.at(-4.5, 1.6, L.d / 2 + .2); PLACES.posters.push({ x: p.x, y: p.y, z: p.z, yaw: L.yaw }); }
   ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:slap', 3.15, 1.28, -4.3, 0, 1); button(L, 'mode:stop', 3.15, .6, -4.3, 0, 1); button(L, 'boss:join', 4.62, 1.28, -4.3, 0, 1); button(L, 'boss:call', 4.62, .6, -4.3, 0, 1); button(L, 'boss:big', 4.62, 1.96, -4.3, 0, 1); button(L, 'mode:king', 3.15, 1.96, -4.3, 0, 1); button(L, 'gun', -2.85, 1.96, -4.3, 0, 1); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
   person('bongo', L.at(-4.6, 0, -2.6), L.yaw + .5); for (const x of [-3.4, 3.4]) { table(L, x, 1.4); for (const k of [-.6, .6]) stool(L.at(x + k, 0, 2.3)); } banana(...L.at(0, 3.6, 1.8).toArray());
 

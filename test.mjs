@@ -9,6 +9,7 @@ import { Arena, SPOT, SHAPE } from './src/boss.js'; import { gild, rainAt, Chest
 import { NEWS } from './src/news.js';
 import { HATS as HATLIST, BOSSHAT, earned as earnedBy, onDock } from './src/shared.js';
 import { graves, GRAVES } from './src/music.js';
+import { THINGS, POSTERS } from './src/clues.js';
 import { Digger, onHook, nextBait, eat, gain, atBack, POCKET } from './src/bait.js';
 import { BOAT, FIXED } from './src/news.js';
 import { notes, BARS, SONG, small, SMALL, lake, LAKE, piano, PIANO } from './src/music.js';
@@ -112,3 +113,5 @@ ok('the update log fits on its board', NEWS[0].lines.length <= 12 && NEWS[0].lin
 { const s = { worms: 0, flies: 0, hook: 'worm' }; ok('no bait, empty hook', onHook(s) === null && eat(s) === null && nextBait(s) === 'none'); gain(s, 'worm', 2); gain(s, 'fly', 1); ok('you choose what goes on the hook', onHook(s) === 'worm' && nextBait(s) === 'fly' && nextBait({ ...s, hook: 'fly' }) === 'none' && nextBait({ ...s, hook: 'none' }) === 'worm' && onHook({ ...s, hook: 'none' }) === null); eat(s); eat(s); ok('when the worms run out, a firefly takes over', s.worms === 0 && onHook(s) === 'fly'); ok('your pocket gets full', gain(s, 'worm', 99) === POCKET && gain(s, 'worm', 1) === 0); }
 { const h = new V(0, 1.2, 0); ok('the shovel is behind your shoulder', atBack(h, new V(.2, 1.15, .15), 0) && atBack(h, new V(-.2, 1.1, .2), 0)); ok('also when you turn around', atBack(h, new V(.1, 1.15, -.2), Math.PI) && !atBack(h, new V(.1, 1.15, .2), Math.PI) && atBack(h, new V(.2, 1.15, 0), Math.PI / 2)); ok('not in front of you, and not at your hips', !atBack(h, new V(.2, 1.1, -.3), 0) && !atBack(h, new V(.3, .6, .1), 0) && !atBack(h, new V(.3, .8, .05), 0)); }
 ok('the boat is repaired by updates only, and the log always says so', BOAT >= 1 && BOAT <= FIXED && NEWS[0].boat && NEWS.every(n => !n.boat === !n.lines.includes('THE BOAT GOT MORE FIXED')));
+// ---------- clues ----------
+{ const all = [...THINGS.map(t => t.says), ...POSTERS.flatMap(p => p.lines.map(l => l[0])), ...NEWS.flatMap(n => [n.name, ...n.lines])].join(' '); ok('the clues never say where they are from', !/city|lobst/i.test(all.replace(/BLUE LOBS\b/g, ''))); ok('clues fit on two lines, and none is there twice', THINGS.every(t => t.says.length < 62) && new Set(THINGS.map(t => t.id)).size === THINGS.length); }
