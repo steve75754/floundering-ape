@@ -18,8 +18,8 @@ function noise(len, freq, vol) {
 let track = null; const songs = {};
 export async function loadSong(name) { try { const r = await fetch(`songs/${name}.mp3`); if (r.ok) songs[name] = await ac.decodeAudioData(await r.arrayBuffer()); } catch {} } // no music is better than no game
 export function music(name, from, on, again = 0) { // from: seconds into the song. again: where it goes on from after the end. Call it all the time; it only does something when something changed
-  const buf = songs[name], want = on && ac && buf ? name : null; if (want === (track?.name ?? null)) return; if (track) { const { s, g } = track; g.gain.setTargetAtTime(0, ac.currentTime, .12); s.stop(ac.currentTime + .8); track = null; } if (!want) return;
-  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.loop = true; s.loopStart = again; g.gain.value = .5; s.connect(g).connect(out()); s.start(0, from < buf.duration ? Math.max(0, from) : again + (from - again) % (buf.duration - again)); track = { name, s, g };
+  const buf = songs[name], want = on && ac && buf ? name : null; if (want === (track?.name ?? null)) return; if (track) { const { s, g } = track; const slow = track.name === 'lake' && !want ? .6 : .12; g.gain.setTargetAtTime(0, ac.currentTime, slow); s.stop(ac.currentTime + slow * 6); track = null; } if (!want) return;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.loop = true; s.loopStart = again; g.gain.value = 0; g.gain.setTargetAtTime(name === 'lake' ? .4 : .5, ac.currentTime, name === 'lake' ? .9 : .01); s.connect(g).connect(out()); s.start(0, from < buf.duration ? Math.max(0, from) : again + (from - again) % (buf.duration - again)); track = { name, s, g };
 }
 export const playing = () => track?.name ?? null;
 export const sfx = {

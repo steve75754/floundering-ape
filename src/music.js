@@ -44,3 +44,19 @@ export function small() {
   }
   return l.sort((a, b) => a[1] - b[1]);
 }
+
+// ---------- the lake ----------
+// For when you are just fishing: a guitar, a thumb piano and a flute, in D, and nobody is in a hurry. It ends with some bars of nothing, so that you hear the frogs again
+export const LAKE = { BEAT: 60 / 76, BARS: 52, REST: 7, get SONG() { return this.BARS * 4 * this.BEAT; }, LEAD: 0 };
+const D = [38, 50, 54, 57, 61, 66], A = [37, 52, 57, 61, 64, 69], Bm = [35, 50, 54, 57, 62, 66], G = [43, 50, 55, 59, 62, 66], Em = [40, 52, 55, 59, 62, 67], A4 = [45, 52, 57, 62, 64, 69];
+const WALK = [D, A, Bm, G], HILL = [Em, G, D, A4, Em, G, Bm, A], TUNE = [[0, 1.5, 78], [1.5, .5, 76], [2, 2, 74], [4.5, 1, 73], [5.5, 2, 69], [8, 1.5, 74], [9.5, .5, 73], [10, 2, 71], [12.5, .5, 69], [13, 2.5, 66]], CALL = [[0, 3, 79], [3, 1, 78], [4, 3.5, 74], [8, 2, 78], [10, 1, 76], [11, 1, 74], [12, 3.5, 76], [16, 3, 79], [19, 1, 81], [20, 3.5, 83], [24, 2, 81], [26, 2, 78], [28, 3.5, 76]];
+export function lake() {
+  const l = [], add = (...n) => l.push(n), last = LAKE.BARS - LAKE.REST; let s = 3; const soft = () => (s = (s * 16807) % 2147483647) / 2147483647; // tiny differences, like real fingers
+  const pick = (t, c, v, few) => [0, 2, 3, 4, 5, 4, 3, 2].forEach((k, i) => { if (few && i % 2) return; add('string', t + i / 2 + soft() * .03, 4, c[k] + (k ? 0 : 0), v * (i ? .6 + soft() * .2 : .9)); });
+  for (let b = 0; b < last; b++) { const t = b * 4, hill = (b >= 20 && b < 28) || (b >= 36 && b < 40), c = hill ? HILL[(b - 20) % 8] : WALK[b % 4]; if (b === last - 1) { D.forEach((n, i) => add('string', t + i * .12, 6, n, .7)); add('kalimba', t + 1, 3, 78, .5); break; }
+    pick(t, c, 1, b < 4 || b >= last - 4); if (b >= 4) add('hum', t, 3.9, c[0] - (c[0] > 40 ? 12 : 0), .8); if (b >= 8 && b % 2 === 0 && b < last - 4) { const d = hill ? HILL[(b - 19) % 8] : WALK[(b + 1) % 4]; [1, 3].forEach(k => { add('pad', t, 4.3, c[k], .6); add('pad', t + 4, 4.3, d[k], .6); }); }
+    if (b >= 12 && b < last - 4 && !(b >= 28 && b < 32)) for (let i = 0; i < 4; i++) { add('shaker', t + i + .5, .3, 0, .7); if (i % 2) add('knock', t + i, .3, 0, .6); }
+    if ([4, 12, 16, 32].includes(b)) for (const [o, d, n] of TUNE) add('kalimba', t + o, 3, n + (b === 16 ? 0 : 0), .8); if (b === 20) for (const [o, d, n] of CALL) add('flute', t + o, d, n, .8); if (b === 36) for (const [o, d, n] of CALL.slice(0, 7)) add('flute', t + o, d, n, .7); if (b === 28) for (const [o, d, n] of TUNE) add('flute', t + o, Math.max(.9, d), n - 12, .6); if (b === 40) for (const [o, d, n] of TUNE.slice(0, 5)) add('kalimba', t + o, 3, n, .6);
+  }
+  return l.sort((a, b) => a[1] - b[1]);
+}
