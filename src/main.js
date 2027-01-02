@@ -18,6 +18,7 @@ import { BossShow, makeGun, Nuke } from './bossart.js';
 import { NEWS } from './news.js';
 import { Digger, atBack, onHook, nextBait, eat, gain, count, has, BAITS, POCKET, LENGTH, makeShovel, makeWorm, makeFly } from './bait.js';
 import { POSTERS, drawPoster, THINGS, makeThing } from './clues.js';
+import { menu } from './menu.js';
 import { Rain, rainAt, gild, makeBottle, NOTES, Chest } from './extras.js';
 import { LEAD, SMALL, LAKE, PIANO, GRAVES } from './music.js';
 import { sfx, wake, ambient, volume, music, loadSong, dropSong, playing as tune } from './sound.js';
@@ -520,8 +521,9 @@ async function flatCheck(saved) {
   try { if (yes === null) yes = localStorage.getItem('ape-flat') === k && !!k; else if (yes) localStorage.setItem('ape-flat', k); else localStorage.removeItem('ape-flat'); } catch {}
   $('play').hidden = !yes; if (saved) $('note').textContent = !sure ? 'Could not reach the server. Check the internet and try again.' : yes ? 'Owner key works! The LAKE OWNER badge is on the computer, under BADGES.' : k ? 'That owner key did not work. Check every letter and try again.' : 'Owner key removed.'; else if (yes) $('note').textContent = 'Welcome back, owner.';
 }
-$('keep').onclick = () => { try { const k = $('key').value.trim(); k ? localStorage.setItem('ape-owner', k) : localStorage.removeItem('ape-owner'); $('key').value = ''; $('own').open = false; $('note').textContent = 'Checking...'; flatCheck(true); } catch {} };
-addEventListener('keydown', e => e.target === $('key') && e.stopImmediatePropagation(), true);
+$('keep').onclick = () => { try { const k = $('key').value.trim(); k ? localStorage.setItem('ape-owner', k) : localStorage.removeItem('ape-owner'); $('key').value = ''; startMenu.close(); $('note').textContent = 'Checking...'; flatCheck(true); } catch {} };
+const startMenu = menu({ save, changed: () => { volume(save.set.volume); pc.stale = true; saveSoon = .6; store(); }, stats: () => [['Name', nameText(save.name)], ['Fish bits', save.coins], ['Rod', RODS[save.rod].name], ['Kinds of fish', `${Object.keys(save.seen).length} of ${FISH.length}`], ['Golden fish', save.golds], ['Bait', `${count(save, 'worm')}, ${count(save, 'fly')}`], ['Bosses beaten', `${save.beat.length} of ${BOSSES.length}`], ['Best dive', save.dive ? `${save.dive.toFixed?.(1) ?? save.dive} m` : 'none yet']] });
+addEventListener('keydown', e => $('menu').contains(e.target) && e.stopImmediatePropagation(), true);
 $('play').onclick = () => { if ($('play').hidden) return; playing = true; wake(); $('menu').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; if (!touch) try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} };
 $('vr').onclick = async () => {
   wake(); try { slow = 0; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); await renderer.xr.setSession(s); playing = true; $('menu').hidden = true; try { s.updateTargetFrameRate?.(72)?.catch?.(() => {}); } catch {}

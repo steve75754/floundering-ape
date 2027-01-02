@@ -1,3 +1,4 @@
+import fs from 'fs';
 // Plays the game with pretend hands, without a headset. Run: npm test
 import { Vector3 as V, Quaternion, Scene, Object3D, BoxGeometry, Mesh } from 'three';
 import assert from 'assert';
@@ -9,6 +10,7 @@ import { Arena, SPOT, SHAPE } from './src/boss.js'; import { gild, rainAt, Chest
 import { NEWS } from './src/news.js';
 import { HATS as HATLIST, BOSSHAT, earned as earnedBy, onDock } from './src/shared.js';
 import { graves, GRAVES } from './src/music.js';
+import { TABS as MENU } from './src/menu.js';
 import { THINGS, POSTERS } from './src/clues.js';
 import { Digger, onHook, nextBait, eat, gain, atBack, POCKET } from './src/bait.js';
 import { BOAT, FIXED } from './src/news.js';
@@ -115,3 +117,5 @@ ok('the update log fits on its board', NEWS[0].lines.length <= 12 && NEWS[0].lin
 ok('the boat is repaired by updates only, and the log always says so', BOAT >= 1 && BOAT <= FIXED && NEWS[0].boat && NEWS.every(n => !n.boat === !n.lines.includes('THE BOAT GOT MORE FIXED')));
 // ---------- clues ----------
 { const all = [...THINGS.map(t => t.says), ...POSTERS.flatMap(p => p.lines.map(l => l[0])), ...NEWS.flatMap(n => [n.name, ...n.lines])].join(' '); ok('the clues never say where they are from', !/city|lobst/i.test(all.replace(/BLUE LOBS\b/g, ''))); ok('clues fit on two lines, and none is there twice', THINGS.every(t => t.says.length < 62) && new Set(THINGS.map(t => t.id)).size === THINGS.length); }
+// ---------- the start menu ----------
+ok('the start menu has every part it needs', (() => { const h = fs.readFileSync('page.html', 'utf8'); return MENU.every(t => h.includes(`id="t-${t}"`)) && ['panel', 'page', 'own', 'key', 'keep', 'vr', 'play', 'note'].every(t => h.split(`id="${t}"`).length === 2) && !/owner/i.test(h); })());
