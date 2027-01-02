@@ -1,4 +1,4 @@
-// The song of the big boss fight, written as notes. `node make-song.mjs` turns it into songs/big.mp3, which is what the game plays.
+// The song of the big boss fight, written as notes. `node make-song.mjs` turns it into songs/big.mp3, which is what the game plays. The song of the little bosses is at the end.
 export const BEAT = 60 / 192, BARS = 160, SONG = BARS * 4 * BEAT, LEAD = 8 * 4 * BEAT; // LEAD: the creepy part. The boss comes up when it ends. After the end the song goes on from there
 // where every part starts, in bars
 export const PARTS = [['creep', 0], ['drop', 8], ['run', 40], ['drop2', 56], ['chase', 88], ['ghost', 104], ['last', 120], ['end', 152]];
@@ -21,5 +21,26 @@ export function notes() { // [what, beat, length, pitch, loudness]
   function chugs(t, b) { for (let i = 0; i < (b === 15 ? 6 : 8); i++) add('chug', t + i / 2, .45, 40, .3 + (b - 8) * .08); }
   from('last', (t, b) => { const up = 2, r = (b < 16 ? ROOT[b % 4] : EPIC[(b >> 1) % 4]) + up; if (b % 8 === 0) { add('crash', t, 8, 0, 1); if (b % 16 === 0) add('boom', t, 6, 0, 1); } drums(t, b, true); chug(t, r); add('bass', t, 3.9, r - 12 + (r < 36 ? 12 : 0), 1); if (b < 16) { riff(t, b, up); if (b % 4 === 0) for (const [o, n] of RIFF) o % 1 || add('pluck', t + o, .6, n + up + 12, .7); } else if (b === 16) for (const [o, d, n] of HYMN) { add('lead', t + o, d * .95, n + up, 1); add('brass', t + o, d * .95, n + up - 12, 1); add('choir', t + o, d, n + up, .6); } });
   from('end', (t, b) => { if (b < 4) { add('chord', t, 1.4, 42 - b, 1); add('chord', t + 1.5, 2, 42 - b, 1); add('kick', t, 1, 0, 1); add('kick', t + 1.5, 1, 0, 1); add('snare', t + 2, 1, 0, 1); add('brass', t, 3.6, 66 - b, 1); add('brass', t, 3.6, 73 - b, .8); } else { if (b === 4) add('rise', t, 15, 0, 1); for (let i = 0; i < (b === 7 ? 6 : 8); i++) add('chug', t + i / 2, .45, 40, .6 + b * .05); add('kick', t, 1, 0, 1); add('kick', t + 2, 1, 0, 1); if (b >= 6) for (let i = 0; i < (b === 7 ? 12 : 16); i++) add('snare', t + i / 4, .4, 0, .5); } });
+  return l.sort((a, b) => a[1] - b[1]);
+}
+
+// ---------- the little bosses ----------
+// Shorter, bouncier and a bit silly, in A, like a beach band that is in trouble
+export const SMALL = { BEAT: 60 / 172, BARS: 68, get SONG() { return this.BARS * 4 * this.BEAT; }, get LEAD() { return 16 * this.BEAT; }, drops: [4, 48] };
+const S_ROOT = [45, 45, 43, 41], S_B = [41, 43, 45, 45, 41, 43, 40, 40];
+const SURF = [[0, 69], [.5, 69], [1, 72], [1.5, 69], [2, 76], [3, 75], [3.5, 74], [4, 72], [5, 69], [5.5, 72], [6, 74], [7, 71], [8, 69], [8.5, 69], [9, 72], [9.5, 69], [10, 77], [11, 76], [11.5, 74], [12, 72], [13, 71], [13.5, 69], [14, 68], [15, 64]];
+const HOOK = [[0, 1.4, 81], [1.5, .9, 79], [2.5, 1.4, 77], [4, 1.4, 79], [5.5, .9, 77], [6.5, 1.4, 74], [8, 2.9, 76], [11, .9, 72], [12, .9, 74], [13, .9, 76], [14, 1.9, 69], [16, 1.4, 81], [17.5, .9, 84], [18.5, 1.4, 81], [20, 1.4, 79], [21.5, .9, 77], [22.5, 1.4, 74], [24, 2.9, 76], [27, .9, 80], [28, 2.9, 83]];
+export function small() {
+  const l = [], add = (...n) => l.push(n), beat = (t, b) => { add('kick', t, 1, 0, 1); add('kick', t + 1.5, 1, 0, .8); add('kick', t + 2, 1, 0, .9); add('snare', t + 1, 1, 0, 1); add('snare', t + 3, 1, 0, 1); if (b % 4 === 3) { add('snare', t + 2.5, 1, 0, .6); add('snare', t + 3.5, 1, 0, .8); } for (let i = 0; i < 8; i++) add(i % 4 === 2 ? 'open' : 'hat', t + i / 2, .4, 0, i % 2 ? .6 : .9); };
+  const hop = (t, n) => { [0, 12, 7, 12, 0, 12, 10, 7].forEach((k, i) => add('bass', t + i / 2, .42, n - 12 + k, .9)); }, fill = (t, n) => { for (let i = 0; i < n; i++) add(i % 4 < 2 ? 'snare' : 'tom', t + i / 4, .4, 52 - i, .5 + i / n * .5); };
+  for (let b = 0; b < SMALL.BARS; b++) { const t = b * 4;
+    if (b < 4) { [0, .75, 1.5, 2, 2.75].forEach((o, i) => add('tom', t + o, .5, [45, 45, 52, 45, 50][i], .6 + b * .1)); if (b < 3) for (const o of [0, 1, 2, 3]) add('pluck', t + o, .5, 57 + [0, 1, 3, 1][o], .8); if (b === 2) add('rise', t, 7, 0, .8); continue; } // then one beat of nothing
+    const part = b < 20 ? 'surf' : b < 36 ? 'hook' : b < 48 ? 'sneak' : 'last', k = part === 'last' ? 3 : 0;
+    if (b === 4 || b === 20 || b === 48 || b === 56) add('crash', t, 7, 0, 1); if (b === 4 || b === 48) add('boom', t, 5, 0, .8);
+    if (part === 'surf') { const r = S_ROOT[b % 4]; beat(t, b); hop(t, r); [.5, 1.5, 2.5, 3.5].forEach(o => add('chug', t + o, .4, r, .9)); if (b % 4 === 0 && b >= 8) for (const [o, n] of SURF) { add('lead', t + o, .48, n, .9); if (b >= 12) add('pluck', t + o, .5, n + 12, .7); } else if (b < 8 && b % 2 === 0) for (const o of [0, 1.5, 3, 6, 6.5]) add('stab', t + o, .6, 69, .8); }
+    if (part === 'hook') { const r = S_B[(b - 20) % 8]; beat(t, b); hop(t, r); add('chord', t, 1.9, r, .8); add('chord', t + 2.5, 1.4, r, .8); if ((b - 20) % 8 === 0) for (const [o, d, n] of HOOK) { add('lead', t + o, d, n, .9); add(b < 28 ? 'pluck' : 'brass', t + o, d, n - 12, .8); } }
+    if (part === 'sneak') { const r = S_ROOT[b % 4], q = b - 36; [[0, 0], [1, 7], [1.5, 6], [2, 7], [3, 3], [3.5, 1]].forEach(([o, n]) => q === 11 && o > 2 || add('pluck', t + o, .6, r + 12 + n, .9)); add('thump', t, 1, 0, 1); add('thump', t + 2, .9, 0, .8); if (q >= 4) for (const o of [1, 3]) q === 11 && o > 1 || add('hat', t + o, .3, 0, .9); if (q >= 4 && q % 4 === 0 && q < 8) for (const [o, n] of SURF) o % 1 || add('bell', t + o, 2, n + 12, .7); if (q === 8) add('rise', t, 15, 0, 1); if (q >= 8) for (let i = 0; i < (q === 11 ? 6 : 8); i++) add('chug', t + i / 2, .4, 45, .4 + (q - 8) * .15); if (q === 11) fill(t, 12); }
+    if (part === 'last') { const r = (b < 56 || b >= 64 ? S_ROOT[b % 4] : S_B[b - 56]) + k; beat(t, b); hop(t, r); if (b < 56 || b >= 64) [.5, 1.5, 2.5, 3.5].forEach(o => add('chug', t + o, .4, r, 1)); else add('chord', t, 3.8, r, .8); if (b < 56 && b % 4 === 0) for (const [o, n] of SURF) { add('lead', t + o, .48, n + k, 1); add('brass', t + o, .45, n + k - 12, .7); } if (b === 56) for (const [o, d, n] of HOOK) { add('lead', t + o, d, n + k, 1); add('choir', t + o, d, n + k, .5); } if (b === 64 || b === 66) for (const o of [0, 1.5, 3, 4, 5.5]) add('stab', t + o, .6, 72, 1); if (b === 67) fill(t + 1, 12); }
+  }
   return l.sort((a, b) => a[1] - b[1]);
 }

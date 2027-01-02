@@ -15,7 +15,7 @@ import { UPPER, FORE, joint, bend } from './arms.js';
 import { Splash, Hat, HeldFish, SLAP } from './shove.js';
 import { Arena, SPOT, RATE } from './boss.js';
 import { BossShow, makeGun, Nuke } from './bossart.js';
-import { LEAD } from './music.js';
+import { LEAD, SMALL } from './music.js';
 import { sfx, wake, ambient, volume, music, loadSong, playing as tune } from './sound.js';
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy work
 const V = THREE.Vector3, $ = id => document.getElementById(id);
@@ -242,7 +242,10 @@ if (net.ready) pc.online = (what, d) => {
 
 // ---------- boss fights ----------
 // Alone, your own game runs the fight. In a room the server does, so that everybody fights the same boss.
-const host = new BossHost(), show = new BossShow(scene), nuke = new Nuke(scene), BK = world.places.bunker, beacon = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: .6, depthWrite: false, fog: false, side: THREE.DoubleSide })); beacon.position.set(BK.x, BK.y + BK.h + .5, BK.z); beacon.scale.set(1.6, 1, 1.6); beacon.visible = false; scene.add(beacon); let letGo = false, gloom = 0, gloomAt = 0, said = 0, cooking = false; let clockOff = 0, gun = null, gunT = 0, jam = 0, kick = 0, bossOn = false, bossId = null, wonT = 0, told = 0, points = 0, sendT = 0, dark1 = 0;
+const host = new BossHost(), show = new BossShow(scene), nuke = new Nuke(scene), BK = world.places.bunker, beacon = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 40, 6, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: .6, depthWrite: false, fog: false, side: THREE.DoubleSide })); beacon.position.set(BK.x, BK.y + BK.h + .5, BK.z); beacon.scale.set(1.6, 1, 1.6); beacon.visible = false; scene.add(beacon); let letGo = false, gloom = 0, gloomAt = 0, said = 0; const cooked = new Set();
+// the song of a fight. s: seconds since the boss came up
+function bossSong(name, s, lead, on) { on = on && playing && save.set.music && s > -lead; if (playing && save.set.music && !cooked.has(name)) { cooked.add(name); loadSong(name); } music(name, s + lead, on, lead); }
+let clockOff = 0, gun = null, gunT = 0, jam = 0, kick = 0, bossOn = false, bossId = null, wonT = 0, told = 0, points = 0, sendT = 0, dark1 = 0;
 const clock = () => Date.now() + clockOff, meN = () => net.inside ? net.n : 0, armed = () => !!host.fight && !host.fight.won && host.fight.by[meN()] !== undefined && clock() < host.fight.start + lasts(host.fight.kind);
 const bossAct = (what, p, big) => net.inside ? net.act('boss', { do: what, p, big }) : host.act(0, { do: what, p, big }, clock(), save.owner);
 function bossHear(card) { // friends' shots are only for show: a few for every time their score goes up
@@ -261,7 +264,7 @@ const arena = new Arena((e, d) => {
 function bossGun() { const want = armed(); if (want === !!gun) return; if (want) { slapAway(); fishing.reset(); rodOut = false; gun = makeGun(); scene.add(gun); } else { gun.removeFromParent(); gun.traverse(m => m.geometry?.dispose()); gun = null; rodOut = true; letGo = true; was.trig = false; } }
 function boss(dt, now, look, trig) {
   const t = clock(), f = host.at(t), left = f?.won ? NUKE - (t - f.wonAt) / 1000 : 0; beacon.visible = f?.kind === BIG && left > 0 && left < NUKE - 2.5; if (f?.won) { arena.balls.length = arena.drops.length = arena.wave = 0; } bossGun(); jam -= dt; gunT -= dt; kick = Math.max(0, kick - dt * 7);
-  if (!f || f.kind !== BIG) { music('big', 0, false); gloomTo(0, dt); if (nuke.cloud.visible || nuke.white.visible) nuke.update(-99, player.head); }
+  if (!f || f.kind !== BIG) { if (f) { const q = (t - f.start) / 1000; bossSong('small', q, SMALL.LEAD, !f.won && q < lasts(f.kind) / 1000 && (armed() || player.head.distanceTo(SPOT) < 45)); } else music('small', 0, false); gloomTo(0, dt); if (nuke.cloud.visible || nuke.white.visible) nuke.update(-99, player.head); }
   if (!f) { if (bossOn) { bossOn = false; show.hide(); } return; }
   if (f.id !== bossId) { bossId = f.id; told = 0; said = 0; wonT = 0; points = 0; arena.start(f.kind); if (playing && !armed() && f.start > t && fishing.state !== 'hooked') { sfx.bell(); say(f.kind === BIG ? 'The BIG ONE is coming! Press the boss sign by the dock' : `${BOSSES[f.kind]} is coming to the lake! Press the boss sign by the dock`, 6); } }
   if (f.kind === BIG) bigOne(f, t, dt);
@@ -280,8 +283,8 @@ function boss(dt, now, look, trig) {
 const inBunker = p => Math.abs(p.x - BK.x) < BK.w / 2 - .15 && Math.abs(p.z - BK.z) < BK.d / 2 && p.y > BK.y && p.y < BK.y + BK.h;
 function gloomTo(to, dt) { if (gloom === to) return; gloom += Math.sign(to - gloom) * Math.min(Math.abs(to - gloom), dt * (to ? .35 : 1.2)); if (Math.abs(gloom - gloomAt) > .015 || gloom === to) { gloomAt = gloom; scene.fog.color.copy(world.dark(gloom, save.night)); scene.fog.near = 24 - 18 * gloom; scene.fog.far = 145 - 97 * gloom; badgeNight(save.night || gloom > .5); } }
 function bigOne(f, t, dt) {
-  const s = (t - f.start) / 1000, w = f.won ? (t - f.wonAt) / 1000 : -1, far = player.head.distanceTo(SPOT), near = far < 90; if (!cooking && playing && save.set.music) { cooking = true; loadSong('big'); }
-  gloomTo(near && s > -12 && w < NUKE && (f.won || s < lasts(BIG) / 1000 - 1) ? 1 : 0, dt); music('big', s + LEAD, playing && near && save.set.music && s > -LEAD && !f.won && s < lasts(BIG) / 1000, LEAD);
+  const s = (t - f.start) / 1000, w = f.won ? (t - f.wonAt) / 1000 : -1, far = player.head.distanceTo(SPOT), near = far < 90;
+  gloomTo(near && s > -12 && w < NUKE && (f.won || s < lasts(BIG) / 1000 - 1) ? 1 : 0, dt); bossSong('big', s, LEAD, near && !f.won && s < lasts(BIG) / 1000);
   nuke.update(near && w >= 0 ? w : -99, player.head, inBunker(player.head)); if (w < 0 || !near || !playing) return;
   const at = (n, k, go) => { if (said < k && w >= n) { said = k; if (w < n + 2) go(); } };
   at(0, 1, () => sfx.defeat()); at(3, 2, () => { sfx.siren(); say('NUKE COMING! GET IN THE BUNKER! Follow the light', 5); buzz(0, 1, 400); buzz(1, 1, 400); }); at(9, 3, () => sfx.siren()); at(15, 4, () => sfx.siren()); at(NUKE - 4, 5, () => sfx.fall());

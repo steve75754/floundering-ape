@@ -1,5 +1,6 @@
-// Plays the notes in src/music.js on instruments made out of nothing but maths, and saves songs/big.mp3. Needs ffmpeg. Only run it after changing the song.
-import { execFileSync } from 'child_process'; import { mkdirSync } from 'fs'; import { notes, BEAT, SONG } from './src/music.js';
+// Plays the notes in src/music.js on instruments made out of nothing but maths, and saves songs/big.mp3 or songs/small.mp3: node make-song.mjs small. Needs ffmpeg. Only run it after changing the song.
+import { execFileSync } from 'child_process'; import { mkdirSync } from 'fs'; import * as M from './src/music.js';
+const which = process.argv[2] === 'small' ? 'small' : 'big', { BEAT, SONG } = which === 'small' ? M.SMALL : M, notes = which === 'small' ? M.small : M.notes;
 const R = 44100, N = Math.round(SONG * R), TAU = Math.PI * 2, hz = n => 440 * 2 ** ((n - 69) / 12); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, hiss = () => rnd() * 2 - 1;
 const bus = () => new Float32Array(N), B = { drums: bus(), crunch: bus(), low: bus(), tune: bus(), air: bus() }, duck = new Float32Array(N).fill(1);
 // a saw wave without the nasty ringing, and filters
@@ -36,4 +37,4 @@ for (const [what, b, n, p, v] of notes()) { const t = b * BEAT, len = n * BEAT, 
 // less rumble, more bite: small headset speakers cannot play the rumble anyway
 const all = bus(), hp = filt(), low = filt(.6), high = filt(.6), mid = filt(.5), top = filt(.6); for (let i = 0; i < N; i++) { const s = duck[i], d = B.drums[i], x = hp(d * .72 + top(d, 3000).hi * 1.1 + (B.crunch[i] * .8 + B.low[i] * .34) * s + B.tune[i] * 1.05 * (.5 + .5 * s) + B.air[i] * .8 + wet[i] * .6, 36).hi, y = x - low(x, 130).lo * .28 + high(x, 2600).hi * .9 + mid(x, 1200).band * .35; all[i] = Math.tanh(y * .62) * .92; }
 for (let i = 0; i < 200; i++) all[N - 1 - i] *= i / 200; // no click where it starts again
-const o = Int16Array.from(all, v => Math.max(-1, Math.min(1, v)) * 32767); mkdirSync('songs', { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 's16le', '-ar', String(R), '-ac', '1', '-i', 'pipe:0', '-b:a', '96k', process.argv[2] || 'songs/big.mp3'], { input: Buffer.from(o.buffer), maxBuffer: 1e9 }); console.log(`${SONG} seconds, ${notes().length} notes`);
+const o = Int16Array.from(all, v => Math.max(-1, Math.min(1, v)) * 32767); mkdirSync('songs', { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 's16le', '-ar', String(R), '-ac', '1', '-i', 'pipe:0', '-b:a', '96k', `songs/${which}.mp3`], { input: Buffer.from(o.buffer), maxBuffer: 1e9 }); console.log(`${SONG} seconds, ${notes().length} notes`);
