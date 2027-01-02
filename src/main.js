@@ -281,7 +281,7 @@ const inBunker = p => Math.abs(p.x - BK.x) < BK.w / 2 - .15 && Math.abs(p.z - BK
 function gloomTo(to, dt) { if (gloom === to) return; gloom += Math.sign(to - gloom) * Math.min(Math.abs(to - gloom), dt * (to ? .35 : 1.2)); if (Math.abs(gloom - gloomAt) > .015 || gloom === to) { gloomAt = gloom; scene.fog.color.copy(world.dark(gloom, save.night)); scene.fog.near = 24 - 18 * gloom; scene.fog.far = 145 - 97 * gloom; badgeNight(save.night || gloom > .5); } }
 function bigOne(f, t, dt) {
   const s = (t - f.start) / 1000, w = f.won ? (t - f.wonAt) / 1000 : -1, far = player.head.distanceTo(SPOT), near = far < 90; if (!cooking && playing && save.set.music) { cooking = true; loadSong('big'); }
-  gloomTo(near && s > -12 && w < NUKE && (f.won || s < lasts(BIG) / 1000 - 1) ? 1 : 0, dt); music('big', s + LEAD, playing && near && save.set.music && s > -LEAD && !f.won && s < lasts(BIG) / 1000);
+  gloomTo(near && s > -12 && w < NUKE && (f.won || s < lasts(BIG) / 1000 - 1) ? 1 : 0, dt); music('big', s + LEAD, playing && near && save.set.music && s > -LEAD && !f.won && s < lasts(BIG) / 1000, LEAD);
   nuke.update(near && w >= 0 ? w : -99, player.head, inBunker(player.head)); if (w < 0 || !near || !playing) return;
   const at = (n, k, go) => { if (said < k && w >= n) { said = k; if (w < n + 2) go(); } };
   at(0, 1, () => sfx.defeat()); at(3, 2, () => { sfx.siren(); say('NUKE COMING! GET IN THE BUNKER! Follow the light', 5); buzz(0, 1, 400); buzz(1, 1, 400); }); at(9, 3, () => sfx.siren()); at(15, 4, () => sfx.siren()); at(NUKE - 4, 5, () => sfx.fall());
