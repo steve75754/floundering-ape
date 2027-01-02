@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, capsule, ball, ground, shore, inPond, POND, ARENA, CRATER, LAND, seaAt } from './physics.js';
 import { buildRegions, PLACES, PATHS } from './regions.js';
+import { BOSSHATS } from './extras.js';
 import { buildLands } from './lands.js';
 import { S, NIGHT, mergeChunks, HAZE, MAT, time, at, paint, merge, tube, texture, rnd, noise, noise3, fbm, mix, step, clamp, look } from './surfaces.js';
 import { T2, MAT2, SKY2, LUM, light } from './retro.js';
@@ -53,6 +54,7 @@ export const HATS = {
   fish: () => makeFish({ len: .75, c: 0x6f98a8, raw: true }).map(g => g.applyMatrix4(at(0, .33, 0, 1, 1, 1, 0, .5))),
   crown: () => [paint('wet', new THREE.CylinderGeometry(.2, .18, .1, 20, 1), 0xd8ab3e, at(0, .24, 0), { fade: 0 }), ...[0, 1, 2, 3, 4, 5].map(i => paint('wet', new THREE.ConeGeometry(.045, .14, 6), 0xd8ab3e, at(Math.cos(i * 1.047) * .17, .34, Math.sin(i * 1.047) * .17), { fade: 0 })), paint('wet', S(1), 0xb0384a, at(0, .25, .2, .03), { fade: 0 })],
   bucket: () => [paint('wet', new THREE.CylinderGeometry(.25, .19, .26, 14, 1, true).rotateX(Math.PI), 0x6f8fa0, at(0, .27, 0), { each: (c, x, y) => { if (y > .3 && y < .34) c.set(0xe0b040); } }), paint('wet', new THREE.CylinderGeometry(.19, .19, .02, 14), 0x6f8fa0, at(0, .4, 0)), paint('wet', new THREE.TorusGeometry(.24, .012, 4, 12, Math.PI), 0x3a342c, at(0, .18, 0, 1, 1, 1, 2.3))],
+  ...BOSSHATS,
   none: () => [],
 };
 export const makeHat = kind => merge(HATS[kind]());
@@ -68,7 +70,7 @@ export function makeMonkey({ fur: FUR = 0xa8633f, hat = 'straw', lite = false, a
   s('fur', FUR, 0, .42, 0, .24, .32, .2); s('fur', CREAM, 0, .4, .09, .17, .24, .14); s('fur', FUR, 0, .9, 0, .25, .23, .22);
   l.push(face(lite));
   for (const k of [-1, 1]) {
-    if (arms) l.push(paint('fur', tube([v3(k * .19, .62, 0), v3(k * .33, .5, .04), v3(k * .37, .36, .15)], [.07, .06, .055], 9), FUR)); if (arms) s('skin', CREAM, k * .37, .33, .16, .065);
+    if (arms) l.push(paint('fur', tube([v3(k * .19, .62, 0), v3(k * .33, .5, .04), v3(k * .37, .36, .15)], [.1, .092, .08], 9), FUR)); if (arms) s('skin', CREAM, k * .37, .33, .16, .08);
   }
   l.push(tail(v3(0, .2, -.18), 1, FUR), ...HATS[hat]().map(g => g.applyMatrix4(at(0, .9, 0))));
   return merge(l);

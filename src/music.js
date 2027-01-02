@@ -75,3 +75,12 @@ export function piano() {
     if ([6, 10, 26].includes(b)) sing(b, SIGH, .62); if (b === 14) sing(b, ASK, .62); if (b === 18) sing(b, ASK, .66, 0); if (b === 22) sing(b, REPLY, .6); if (b === 30) sing(b, ASK, .55); if (b === 26 || b === 30) for (const o of [2, 9.5]) add('bell', t + o, 4, b === 26 ? 88 : 86, .22); if (b === 34) sing(b, SIGH.slice(0, 4), .45); }
   return l.sort((a, b) => a[1] - b[1]);
 }
+
+// ---------- the graveyard ----------
+// Almost no melody: wind, low bells that do not quite fit together, and a piano that gives up
+export const GRAVES = { BEAT: 1, BARS: 26, get SONG() { return this.BARS * 4; }, LEAD: 0 };
+export function graves() {
+  const l = [], add = (...n) => l.push(n); for (let b = 0; b < 24; b += 3) add('wind', b * 4, 15, b % 2 ? 62 : 57, .8); for (let b = 0; b < 24; b += 2) add('hum', b * 4, 8.5, [38, 38, 37, 38, 34, 33][b / 2 % 6], .4);
+  for (const [b, n, v] of [[0, 50, .8], [3, 51, .5], [6, 50, .7], [8, 45, .8], [11, 56, .45], [14, 50, .8], [16, 46, .7], [19, 51, .5], [22, 50, .8]]) { add('toll', b * 4 + .5, 7, n, v * .7); add('toll', b * 4 + .5, 7, n + 12, v); } for (const [t, n] of [[18, 77], [19, 76], [20.5, 74], [42, 77], [43, 80], [45, 73], [66, 74], [67, 73], [68.5, 69], [84, 77], [85.2, 76], [87, 68]]) add('piano', t, 5, n, .42);
+  for (const b of [5, 13, 20]) for (const n of [50, 53, 56]) add('pad', b * 4, 10, n, .5); return l.sort((a, b) => a[1] - b[1]);
+}

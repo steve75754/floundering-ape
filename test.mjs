@@ -5,7 +5,11 @@ import { Mover, ground, waterAt, query, hit, focus } from './src/physics.js';
 import { Fishing, FISH, RODS, LAIRS, lair, zoneOf, pick } from './src/fishing.js';
 import { buildWorld, BRANCH } from './src/world.js';
 import { Splash, Hat, HeldFish, SLAP, shoves } from './src/shove.js';
-import { Arena, SPOT, SHAPE } from './src/boss.js'; import { notes, BARS, SONG, small, SMALL, lake, LAKE, piano, PIANO } from './src/music.js';
+import { Arena, SPOT, SHAPE } from './src/boss.js'; import { gild, rainAt, Chest, NOTES, BOSSHATS, GOLD } from './src/extras.js';
+import { NEWS } from './src/news.js';
+import { HATS as HATLIST, BOSSHAT, earned as earnedBy, onDock } from './src/shared.js';
+import { graves, GRAVES } from './src/music.js';
+import { notes, BARS, SONG, small, SMALL, lake, LAKE, piano, PIANO } from './src/music.js';
 import { BossHost, Fight, PERIOD, WARN, LAST, TOUGH, BIG, AFTER, lasts, tough } from './src/shared.js';
 import { bend, joint, fore as half, UPPER, FORE, REACH } from './src/arms.js';
 let seed = 5; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // same luck every run
@@ -94,3 +98,10 @@ for (const firm of [false, true]) { // a big one pulls, with and without holding
     ok('a swung fish slaps somebody in reach, a still one does not', swing(.6, 8) > 0 && !swing(.6, 0) && !swing(1.6, 8), [swing(.6, 8), swing(.6, 0), swing(1.6, 8)]); ok('every fish fits in a hand', SLAP({ len: .2 }) === .4 && SLAP({ len: 1.9 }) === .95); }
   ok('only a fast hand close to you is a shove', shoves(new V(0, 1, .2), new V(0, 0, -3), new V(0, 1.2, 0)) && !shoves(new V(0, 1, .2), new V(0, 0, -1), new V(0, 1.2, 0)) && !shoves(new V(0, 1, .2), new V(0, 0, 3), new V(0, 1.2, 0)) && !shoves(new V(0, 1, 1), new V(0, 0, -3), new V(0, 1.2, 0)));
   const sp = new Splash(new Mesh(new BoxGeometry())); sp.make(new V(), 1); const on = sp.mesh.visible; for (let i = 0; i < 200; i++) sp.update(dt); ok('a splash ends', on && !sp.mesh.visible); focus(new V(0, 1, 20)); }
+// ---------- the big update ----------
+{ let n = 0; const f = { name: 'x', c: 1, kg: 1, value: 10 }; for (let i = 0; i < 20000; i++) if (gild(f).gold) n++; ok('golden fish are rare', n > 420 && n < 800, n); const g = gild(f, () => 0); ok('and worth five times as much', g.value === 50 && g.c === GOLD && f.value === 10); ok('the Phantom and the Little Brother are never golden', !gild({ sly: true }, () => 0).gold && !gild({ drags: 2 }, () => 0).gold); }
+{ let wet = 0, jump = 0, old = rainAt(0); for (let t = 1; t <= 7200; t++) { const k = rainAt(t * 1000); if (k > .5) wet++; jump = Math.max(jump, Math.abs(k - old)); old = k; } ok('it rains three minutes out of twelve, and starts softly', wet > 1650 && wet < 1810 && jump < .2, [wet, jump].join()); }
+{ const run = (move, secs = 3, free = true) => { const c = new Chest(), head = new V(0, 1.2, 0); let hits = 0, done = 0; for (let i = 0; i < 72 * secs; i++) { const r = c.update(1 / 72, head, move(i / 72), 0, free); hits += r > 0; done += r === 2; } return [hits, done]; }, fist = (t, p) => .22 + .2 * Math.max(0, Math.sin(t * 12 + p));
+  ok('pounding your chest works', run(t => [new V(-.1, .78, -.1 - fist(t, 0)), new V(.1, .78, -.1 - fist(t, Math.PI))])[1] >= 1); ok('one hand is not enough', run(t => [new V(-.1, .78, -.1 - fist(t, 0)), new V(.4, .2, 0)])[1] === 0); ok('walking on your hands is not pounding', run(t => [0, Math.PI].map(p => new V(p ? .28 : -.28, .15 + .25 * Math.max(0, Math.sin(t * 9 + p)), -.2 - .35 * Math.cos(t * 9 + p))), 10)[1] === 0); ok('not with a gun in your hand', run(t => [new V(-.1, .78, -.1 - fist(t, 0)), new V(.1, .78, -.1 - fist(t, Math.PI))], 3, false)[0] === 0); }
+ok('every boss has its own hat', BOSSHAT.length === 4 && BOSSHAT.every(h => HATLIST.includes(h) && BOSSHATS[h]().length > 2)); ok('the new badges are earned', earnedBy({ golds: 1 }).gold && earnedBy({ beat: [3] }).lights && !earnedBy({ beat: [0, 1, 2] }).lights && !earnedBy({}).gold);
+ok('the update log fits on its board', NEWS[0].lines.length <= 12 && NEWS[0].lines.every(l => l.length * 6 < 180)); ok('bottle messages fit on two lines', NOTES.every(n => n.length < 62)); ok('the graveyard song ends in time', graves().every(([, b, n]) => b >= 0 && b + n <= GRAVES.BARS * 4 + .1)); ok('the dock is the dock', onDock(0, 1.2, 12) && !onDock(0, 1.2, 21) && !onDock(3, 1.2, 12) && !onDock(0, 0, 12));

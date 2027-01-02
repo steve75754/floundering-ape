@@ -1,11 +1,11 @@
 // The room server. Each private room is one Room. The Desk keeps bans, given badges and recent reports for the owner.
 // Nothing personal is kept: a player is a random number made by their browser, and only a scrambled copy of it is stored.
 import { DurableObject } from 'cloudflare:workers';
-import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easyCode, goodHold, mayWear, BossHost } from '../src/shared.js';
+import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easyCode, goodHold, mayWear, onDock, BossHost } from '../src/shared.js';
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
-const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180, slap: 120 }; const TWO = ['tag', 'slap']; // seconds
+const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180, slap: 120, king: 90 }; const TWO = ['tag', 'slap', 'king']; // seconds
 const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const goodTag = t => typeof t === 'string' && /^[0-9a-f]{16}$/.test(t);
 
@@ -81,6 +81,7 @@ export class Room extends DurableObject {
     if (m.t === 'boss') { if (this.boss.act(p.n, m, Date.now(), !!p.owner)) this.tell(this.bossCard()); return; }
     if (m.t === 'slapped') return this.slapped(me, m.n);
     if (m.t === 'dunked') return this.dunked(me);
+    if (m.t === 'pound') { if (Date.now() - (r.pound || 0) < 2500) return; r.pound = Date.now(); return this.tell({ t: 'pound', n: p.n }, me); }
     if (m.t === 'start') return this.start(me, m.m);
     if (m.t === 'quit') return this.out(p.n, true);
     // dock guards can kick, but not each other and never the owner. The list is asked every time, so taking the badge away works at once
@@ -122,7 +123,7 @@ export class Room extends DurableObject {
   }
   fish(me, m, r) {
     const f = FISH.find(f => f.name === m.name), now = Date.now(); if (!f || typeof m.kg !== 'number' || !(m.kg >= f.kg[0] - .01 && m.kg <= f.kg[1] + .01) || now - (r.fish || 0) < 2000) return;
-    r.fish = now; this.tell({ t: 'fish', n: me.n, name: f.name, kg: m.kg }, me); const g = this.game; if (g?.m === 'derby' && g.on && g.in[me.n] !== undefined) g.in[me.n] += Math.round(m.kg * f.price);
+    r.fish = now; this.tell({ t: 'fish', n: me.n, name: f.name, kg: m.kg, gold: m.gold === true }, me); const g = this.game; if (g?.m === 'derby' && g.on && g.in[me.n] !== undefined) g.in[me.n] += Math.round(m.kg * f.price);
   }
 
   // ---------- reports and kicks ----------
@@ -134,7 +135,7 @@ export class Room extends DurableObject {
 
   // ---------- games, with the server as referee ----------
   start(me, m) {
-    if (this.game || !LONG[m]) return; const l = this.here(); if (TWO.includes(m) && l.length < 2) return this.send(me.ws, { t: 'say', s: `${m === 'tag' ? 'TAG' : 'SLAP BATTLE'} NEEDS TWO PLAYERS` });
+    if (this.game || !LONG[m]) return; const l = this.here(); if (TWO.includes(m) && l.length < 2) return this.send(me.ws, { t: 'say', s: `${{ tag: 'TAG', slap: 'SLAP BATTLE', king: 'KING OF THE DOCK' }[m]} NEEDS TWO PLAYERS` });
     this.game = { m, on: false, t: Date.now(), in: Object.fromEntries(l.map(p => [p.n, 0])), done: {}, it: null }; this.tell({ t: 'start', m, n: me.n }); this.timer = setInterval(() => this.tick(), 500); this.tick();
   }
   out(n, quit) { const g = this.game; if (!g || g.in[n] === undefined) return; delete g.in[n]; if (quit) { const p = this.here().find(p => p.n === n); if (p) this.send(p.ws, { t: 'out' }); } const left = Object.keys(g.in).map(Number); if (left.length < (TWO.includes(g.m) ? 2 : 1)) return this.finish(); if (g.it === n) this.tagged(left[Math.random() * left.length | 0]); }
@@ -142,8 +143,8 @@ export class Room extends DurableObject {
   tick() {
     const g = this.game; if (!g) return clearInterval(this.timer); const now = Date.now(), s = (now - g.t) / 1000;
     if (!g.on) { if (s >= WAIT) { g.on = true; g.t = now; if (g.m === 'tag') { const l = Object.keys(g.in).map(Number); this.tagged(l[Math.random() * l.length | 0]); } } }
-    else { if (g.it) g.in[g.it] += .5; const n = Object.keys(g.in).length; if (s >= LONG[g.m] || (g.m === 'race' && (Object.keys(g.done).length >= n || (g.first && now - g.first > 60e3)))) return this.finish(); }
-    this.tell({ t: 'g', m: g.m, on: g.on, left: Math.max(0, Math.ceil((g.on ? LONG[g.m] : WAIT) - (Date.now() - g.t) / 1000)), it: g.it, r: g.in, done: g.done });
+    else { if (g.it) g.in[g.it] += .5; if (g.m === 'king') { const l = Object.keys(g.in).filter(n => { const p = this.pose.get(+n); return p && now - p.t < 3000 && onDock(...p.d); }); g.k = l.length === 1 ? +l[0] : l.length ? -1 : 0; if (g.k > 0) g.in[g.k]++; } /* alone on the dock: a point every half second */ const n = Object.keys(g.in).length; if (s >= LONG[g.m] || (g.m === 'race' && (Object.keys(g.done).length >= n || (g.first && now - g.first > 60e3)))) return this.finish(); }
+    this.tell({ t: 'g', m: g.m, on: g.on, left: Math.max(0, Math.ceil((g.on ? LONG[g.m] : WAIT) - (Date.now() - g.t) / 1000)), it: g.it, k: g.k, r: g.in, done: g.done });
   }
   // slap battle. Whoever gets slapped says so, because only their own game knows it for sure. The server checks that it could be true.
   slapped(me, by) {

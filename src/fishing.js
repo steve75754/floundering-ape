@@ -1,6 +1,7 @@
 // Fish, and the fight between you and one on the line.
 import { Vector3 as V } from 'three';
 import { FISH } from './shared.js';
+import { gild } from './extras.js';
 import { ground, waterAt, query, inPond, LAND, CRATER } from './physics.js';
 
 export { FISH };
@@ -16,7 +17,7 @@ export const RODS = [
 ];
 const by = (p, x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
 export const zoneOf = p => by(p, ...LAND.puddle.slice(0, 2), 6) ? 'puddle' : by(p, CRATER.x, CRATER.z, 7) ? 'ember' : by(p, 1, -107, 11) ? 'frost' : by(p, 68, 77, 9) ? 'ruins' : by(p, ...LAND.island.slice(0, 2), 24) ? 'island' : p.y < 2 && Math.hypot(p.x - lair.x, p.z - lair.z) < 1.7 ? 'flounder' : inPond(p.x, p.z) && p.y > 7 ? 'pond' : p.x < -50 ? 'cove' : p.x > 42 ? 'swamp' : p.z < -46 ? 'cave' : p.z < -16 && Math.abs(p.x) < 6 ? 'falls' : ground(p.x, p.z) < -2 ? 'deep' : 'shallow';
-export const perks = { bait: 0, luck: 0, night: false }; // what you've bought, and whether it's dark
+export const perks = { bait: 0, luck: 0, night: false, rain: 0 }; // what you've bought, and whether it's dark
 export function pick(zone, rnd = Math.random) {
   if (perks.night && /shallow|deep|cove/.test(zone) && rnd() < .3) zone = 'night';
   const l = FISH.filter(f => f.zone === zone), x = rnd() ** (1 / (1 + perks.luck * .3));
@@ -32,7 +33,7 @@ export class Fishing {
   cast(tip, v) { this.reset(); this.state = 'flying'; this.bob.copy(tip); this.v.copy(v); this.say('cast'); }
   strike() {
     if (this.state !== 'bite') return;
-    this.state = 'hooked'; this.fish = pick(zoneOf(this.bob)); this.phase = 'calm'; this.t = 1.5; this.tension = .15;
+    this.state = 'hooked'; this.fish = gild(pick(zoneOf(this.bob)), Math.random, perks.rain ? 2 : 1); this.phase = 'calm'; this.t = 1.5; this.tension = .15;
     this.say('hooked', this.fish);
   }
   // returns the pull on the player (or null). `firm` = holding on to something.
@@ -42,7 +43,7 @@ export class Fishing {
     if (this.state === 'flying') {
       this.v.y -= 9.8 * dt; b.addScaledVector(this.v, dt);
       const w = waterAt(b);
-      if (w !== null && b.y <= w) { b.y = w; this.state = 'floating'; this.t = (2.5 + Math.random() * 5) * .78 ** perks.bait; this.say('plop'); }
+      if (w !== null && b.y <= w) { b.y = w; this.state = 'floating'; this.t = (2.5 + Math.random() * 5) * .78 ** perks.bait * (perks.rain ? .6 : 1); this.say('plop'); }
       else if (query(b) < .03 || Math.hypot(b.x, b.z) > 150) { this.reset(); this.say('miss'); }
       return null;
     }

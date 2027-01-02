@@ -84,6 +84,7 @@ function village() {
   H.solid(0, 1.1, mz, 2.3, 2.2, .1); H.solid(0, 2.65, mz, 2.3, .75, .14); H.board(0, 2.65, mz, 2.3, .75, .14, 0xb39a7c); H.board(0, 2.28, mz + .05, 2.38, .14, .2, 0xb08a45); H.board(0, .05, mz + .05, 2.38, .1, .2, 0xb08a45);
   PLACES.mirror = { p: H.at(0, 0, mz), n: H.at(0, 0, mz + 1).sub(H.at(0, 0, mz)).setY(0) };
   ['straw', 'party', 'mushroom', 'pirate'].forEach((n, i) => button(H, 'hat:' + n, -3.83, .62 + (i % 2) * .5, .6 + (i >> 1) * .85, Math.PI / 2, .7)); button(H, 'hat:bucket', 3.83, .87, 2.3, -Math.PI / 2, .7); ['wizard', 'fish', 'crown', 'none'].forEach((n, i) => button(H, 'hat:' + n, 3.83, .62 + (i % 2) * .5, .6 + (i >> 1) * .85, -Math.PI / 2, .7));
+  ['gulp', 'pincer', 'squid', 'lamp'].forEach((n, i) => button(H, 'hat:' + n, i < 2 ? -3.83 : 3.83, 1.62, .6 + (i % 2) * .85, i < 2 ? Math.PI / 2 : -Math.PI / 2, .7));
   person('hattie', H.at(-2.2, 0, .1), H.yaw + .5); banana(...H.at(0, 5.15, 0).toArray());
 
   const A = house({ x: -16, z: 43, w: 11, d: 9, turns: 1, h: 3.4, roof: 0x6b7070 }); shopSign(A, 'Fish Museum');
@@ -92,7 +93,7 @@ function village() {
   PLACES.museumAt = A.at(0, 1, 0); person('fig', A.at(3.6, 0, -2), A.yaw - .5); table(A, -3.6, 2, 1.8, .9); table(A, 3.6, 2, 1.8, .9); banana(...A.at(-3.6, .95, 2).toArray());
 
   const L = house({ x: 16, z: 58, w: 11, d: 9, turns: -1, h: 3.4, roof: 0x8a7350 }); shopSign(L, 'Games');
-  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:slap', 3.15, 1.28, -4.3, 0, 1); button(L, 'mode:stop', 3.15, .6, -4.3, 0, 1); button(L, 'boss:join', 4.62, 1.28, -4.3, 0, 1); button(L, 'boss:call', 4.62, .6, -4.3, 0, 1); button(L, 'boss:big', 4.62, 1.96, -4.3, 0, 1); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
+  ['derby', 'race', 'hunt', 'run', 'lava', 'grab', 'frenzy', 'lap'].forEach((n, i) => { button(L, 'mode:' + n, -2.85 + (i % 4) * 1.5, i < 4 ? 1.28 : .6, -4.3, 0, 1); }); button(L, 'mode:slap', 3.15, 1.28, -4.3, 0, 1); button(L, 'mode:stop', 3.15, .6, -4.3, 0, 1); button(L, 'boss:join', 4.62, 1.28, -4.3, 0, 1); button(L, 'boss:call', 4.62, .6, -4.3, 0, 1); button(L, 'boss:big', 4.62, 1.96, -4.3, 0, 1); button(L, 'mode:king', 3.15, 1.96, -4.3, 0, 1); button(L, 'gun', -2.85, 1.96, -4.3, 0, 1); label(L, 'Pick a game', -.3, 2.1, -4.3, 3);
   person('bongo', L.at(-4.6, 0, -2.6), L.yaw + .5); for (const x of [-3.4, 3.4]) { table(L, x, 1.4); for (const k of [-.6, .6]) stool(L.at(x + k, 0, 2.3)); } banana(...L.at(0, 3.6, 1.8).toArray());
 
   // the computer: a plain wooden box with a screen (see computer.js)
@@ -211,9 +212,21 @@ function bunker(x, z, w, d) {
   PLACES.labels.push({ text: 'BUNKER', x: x + w / 2 + .32, y: y + h + .25, z, yaw: Math.PI / 2, w: 2.6, big: true }); PLACES.floors.push([x, z, w / 2 - .1, d / 2 - .1, y + h]); near(x, z, w * .8, .5); clear(x, z, 6); clear(x + w / 2 + 2, z, 2);
   PLACES.bunker = { x, y, z, w, d, h };
 }
+// A tower to jump off, with two boards over the lake, and two trampolines beside it. Nothing here is random either
+function tower(x, z, yaw) {
+  const y = ground(x, z), s = Math.sin(yaw), c = Math.cos(yaw), to = (a, h, b) => v3(x + a * c + b * s, y + h, z - a * s + b * c), lo = 3, hi = 6.5;
+  const part = (a, h, b, w, t, d, col, o) => { const p = to(a, h, b); slab(p.x, p.y, p.z, w, t, d, 0, yaw, 0, o); P.push(paint('wood', new THREE.BoxGeometry(w, t, d), col, at(p.x, p.y, p.z, 1, 1, 1, 0, yaw, 0))); };
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { const top = hi, p = to(a, -.4, b), q = to(a, top, b); capsule(p, q, .11); P.push(paint('wood', tube([p, q], [.13, .1], 6, 1), DARK)); near(p.x, p.z, .5); }
+  part(0, lo, .1, 2.3, .14, 2.3, WOOD); part(0, lo, 2.6, .8, .1, 2.9, 0xb0584a); part(0, hi, .1, 2.3, .14, 2.3, WOOD); part(0, hi, 2.9, .8, .1, 3.5, 0xb0584a);
+  for (const h of [1.5, 4.8]) for (const a of [-1, 1]) { const p = to(a, h, -1), q = to(a, h + .9, 1); capsule(p, q, .06); P.push(paint('wood', tube([p, q], [.05, .05], 5, 1), DARK)); }
+  // the ladder. Above the top floor it is only two handles, so that you can step in between them
+  const holds = []; for (const a of [-.55, .55]) { const p = to(a, 0, -1.34), q = to(a, hi + 1.5, -1.34); P.push(paint('wood', tube([p, q], [.05, .045], 5, 1), DARK)); capsule(to(a, hi, -1.34), q, .05); } for (let h = .4; h < hi + .15; h += .42) { const p = to(-.55, h, -1.34), q = to(.55, h, -1.34); capsule(p, q, .05); P.push(paint('wood', tube([p, q], [.045, .045], 5, 1), 0x9a5a48)); holds.push(to(0, h, -1.34)); }
+  const tramps = [[3.1, -1.6], [-3.1, -2.2]].map(([a, b]) => { const p = to(a, 0, b), g = ground(p.x, p.z); box(p.x, g + .3, p.z, 1.9, .16, 1.9, { bounce: 9.5, grab: false }); P.push(paint('skin', new THREE.CylinderGeometry(.98, .98, .05, 12), 0x35404a, at(p.x, g + .36, p.z)), paint('pebble', new THREE.TorusGeometry(1, .07, 5, 12).rotateX(Math.PI / 2), 0xb0584a, at(p.x, g + .36, p.z))); for (let i = 0; i < 4; i++) { const k = i * Math.PI / 2 + .785, f = v3(p.x + Math.cos(k), g - .1, p.z + Math.sin(k)); P.push(paint('pebble', tube([f, f.clone().setY(g + .34)], [.04, .04], 5, 1), 0x6f7671)); } near(p.x, p.z, 1.5); clear(p.x, p.z, 2); return p.setY(g + .38); });
+  clear(x, z, 4); PLACES.tower = { x, z, y, yaw, hi, lo, holds, tramps, end: to(0, hi, 5.2), tops: [-.55, .55].map(a => to(a, hi + .9, -1.34)), deck: to(0, hi, .2), back: to(0, 0, -2.4) };
+}
 export function buildRegions() {
   bunker(-13, 20.5, 6.4, 5.4);
-  village(); cove(); swamp(); cave();
+  village(); cove(); swamp(); cave(); tower(15.7, 9.1, Math.atan2(-.866, -.5));
   // from the secret pond, back over the lake to the village road
   zipline(v3(8, 10.9, -25), v3(3.4, ground(3.4, 29) + 2.6, 29));
   banana(-7, 9.5, -40); banana(-13.6, 3.2, 1.35); banana(40, ground(40, 36) + .6, 36); banana(-38, ground(-38, 38) + .6, 38); banana(42, ground(42, -38) + .6, -38); banana(0, -1.2, 4);

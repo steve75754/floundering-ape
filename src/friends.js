@@ -56,6 +56,8 @@ export class Friends {
       if (v) { f.shoved = 3; f.hat?.fly(a, b.set(v.x, 0, v.z).normalize()); } }
     return got;
   }
+  // your hand against a friend's hand, fast enough. Gives back the friend
+  five(mine) { for (const f of this.all.values()) if (f.root.visible && f.now) for (const h of mine) if (h.last) for (let i = 0; i < 2; i++) { if (!f.hands[i].visible || h.last.distanceTo(f.hands[i].position) > .2) continue; if (a.copy(h.speed).sub(f.speed[i]).length() > 1.2 && h.last.y > f.now[1] - .6) return f; } return null; }
   // is somebody pushing you? Gives the direction, or null, and `by` is who. Rule 7.
   push(head) { this.fish = null; for (const f of this.all.values()) if (f.root.visible && f.slap?.hits(head)) { this.by = f.p; this.fish = f.slap; return a.set(f.slap.v.x, 0, f.slap.v.z).normalize().clone(); }
     for (const f of this.all.values()) if (f.root.visible) for (let i = 0; i < 2; i++) { const s = f.speed[i], h = f.hands[i]; if (h.visible && shoves(h.position, s, head)) { this.by = f.p; return a.set(s.x, 0, s.z).normalize().clone(); } } return null; }

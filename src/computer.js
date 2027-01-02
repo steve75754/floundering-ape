@@ -4,7 +4,7 @@ import { blocky, fit } from './retro.js';
 import { Color, SRGBColorSpace as SRGB } from 'three';
 import { ROWS, SHORT, CODE, NAME, WHYS, BADGES, GIVEN, YANKS, badge, mayWear, earned, near01, goodName, goodCode, easyCode, rude, goodFur, nameText } from './shared.js';
 import { paintBadge } from './badges.js';
-import { ruleLines } from './rules.js';
+import { ruleLines, wrap } from './rules.js';
 export * from './shared.js';
 export const W = 1024, H = 560, TABS = ['ROOM', 'NAME', 'COLOR', 'SETTINGS', 'PLAYERS', 'BADGES'];
 
@@ -52,7 +52,7 @@ export class Computer {
       row(3, 'Dark edges'); opts(3, 'edges', [[0, 'Off'], [1, 'Soft'], [2, 'Strong']], q.edges);
       row(4, 'Cannon flights'); opts(4, 'blink', [[false, 'See it'], [true, 'Dark']], q.blink); key('music:' + !q.music, q.music ? 'Music: on' : 'Music: off', 804, 454, 188, 80, q.music);
     } else if (this.tab === 5) {
-      BADGES.forEach((b, i) => { const has = this.has(b), on = has && s.badge === b.id; l.push({ t: 'badge', id: 'wear:' + b.id, badge: b.id, has, on, label: b.name, how: on ? 'WEARING IT' : has ? 'WEAR IT' : b.id === 'yanked' ? `PULLED IN ${Math.min(YANKS, s.yanks || 0)}/${YANKS}` : b.how, x: 24 + i % 5 * 196, y: 90 + (i / 5 | 0) * 234, w: 190, h: 226 }); });
+      BADGES.forEach((b, i) => { const has = this.has(b), on = has && s.badge === b.id; l.push({ t: 'badge', id: 'wear:' + b.id, badge: b.id, has, on, label: b.name, how: on ? 'WEARING IT' : has ? 'WEAR IT' : b.id === 'yanked' ? `PULLED IN ${Math.min(YANKS, s.yanks || 0)}/${YANKS}` : b.how, x: 20 + i % 6 * 165, y: 90 + (i / 6 | 0) * 234, w: 160, h: 226 }); });
     } else {
       const p = this.room.players, own = !!this.room.owner, guard = !own && !!this.room.guard, B = own ? [[356, 92], [454, 106], [566, 122], [694, 88], [788, 80], [874, 118]] : guard ? [[356, 140], [504, 156], [668, 166], [842, 150]] : [[356, 200], [566, 200], [776, 216]]; text(`${nameText(s.name)}  (${own ? 'owner' : guard ? 'dock guard' : 'you'})`, 40, 124, 34, { left: true, c: '#e0c060' }); if (own) key('desk:0', 'Reports', 776, 92, 216, 66);
       p.slice(0, 5).forEach((q, i) => { const y = 172 + i * 76, b = (k, n, on) => key(`${k}:${q.id}`, n, B[k2[k]][0], y, B[k2[k]][1], 68, on), k2 = { mute: 0, block: 1, report: 2, kick: 3, ban: 4, badge: 5 }; text(nameText(q.name), 40, y + 34, 33, { left: true, c: q.blocked ? '#6b6f66' : undefined }); b('mute', q.muted ? 'Muted' : 'Mute', !!q.muted); b('block', q.blocked ? 'Blocked' : 'Block', !!q.blocked); b('report', 'Report'); if (own || guard) b('kick', 'Kick'); if (own) { b('ban', 'Ban'); if (this.room.badges) b('badge', 'Badge', !!q.given?.length); } });
@@ -116,7 +116,7 @@ export class Computer {
     box(0, 0, W, H, '#1b211d'); box(0, 76, W, 4, '#3b443c'); text(TABS[this.tab], 40, 42, 5, '#e0c060', 1); text(this.note || (this.view ? 'Computer' : this.tab === 0 ? 'Only tell friends the code' : this.tab === 1 ? 'Not your full real name' : 'Computer'), W - 40, 42, 3, this.note ? '#d89060' : '#8f9a8c', -1);
     for (const w of this.widgets()) {
       if (w.t === 'text') text(w.text, w.x, w.y, size(w.px), w.c || '#d8d2c0', w.left ? 1 : w.right ? -1 : 0);
-      else if (w.t === 'badge') { box(w.x, w.y, w.w, w.h, w.on ? '#b3a272' : w.has ? '#4a463c' : '#262b26'); paintBadge(x, w.badge, Math.round(w.x + w.w / 2 - 72), w.y + 8, 9, w.has ? null : '#0c100d'); fit(x, w.label, w.x + w.w / 2, w.y + w.h - 50, w.w - 10, 3, w.on ? '#1d1813' : w.has ? '#e6e0d0' : '#8f9a8c'); fit(x, w.how, w.x + w.w / 2, w.y + w.h - 20, w.w - 6, 2, w.on ? '#1d1813' : w.has ? '#e0c060' : '#8f9a8c'); }
+      else if (w.t === 'badge') { box(w.x, w.y, w.w, w.h, w.on ? '#b3a272' : w.has ? '#4a463c' : '#262b26'); paintBadge(x, w.badge, Math.round(w.x + w.w / 2 - 72), w.y + 8, 9, w.has ? null : '#0c100d'); fit(x, w.label, w.x + w.w / 2, w.y + w.h - 54, w.w - 2, 3, w.on ? '#1d1813' : w.has ? '#e6e0d0' : '#8f9a8c'); const l = wrap(w.how, 13); l.forEach((t, i) => fit(x, t, w.x + w.w / 2, w.y + w.h - (l.length > 1 ? 31 - i * 18 : 22), w.w - 2, 2, w.on ? '#1d1813' : w.has ? '#e0c060' : '#8f9a8c')); }
       else if (w.t === 'swatch') box(w.x, w.y, w.w, w.h, w.c);
       else if (w.t === 'slider') {
         const a = w.x + 24, n = w.w - 48, y = w.y + w.h / 2; box(a - 18, y - 20, n + 36, 40, '#0c100d');

@@ -28,7 +28,7 @@ export const goodCode = c => typeof c === 'string' && c.length >= SHORT && c.len
 const EASY = ['BANANA', 'BANANAS', 'MONKEY', 'MONKEYS', 'GORILLA', 'CHIMP', 'FISHY', 'FISHING', 'FLOUNDER', 'FRIEND', 'FRIENDS', 'HELLO', 'PASSWORD', 'QWERTY', 'SECRET', 'ROBLOX', 'MINECRAFT', 'FORTNITE', 'GAMER', 'ABC123', 'PUBLIC', 'PRIVATE', 'LOBBY', 'APEAPE', 'TIKTOK', 'YOUTUBE', 'CHICKEN', 'PIZZA', 'SKIBIDI', 'SIGMA'];
 export const easyCode = c => EASY.includes(c) || new Set(c).size < 3 || ['01234567890', '09876543210', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...ROWS].some(r => r.includes(c));
 export const WHYS = ['HATE', 'CREEPY', 'BULLYING', 'CHEATING'];
-export const HATS = ['none', 'straw', 'party', 'mushroom', 'pirate', 'wizard', 'fish', 'crown', 'bucket'];
+export const HATS = ['none', 'straw', 'party', 'mushroom', 'pirate', 'wizard', 'fish', 'crown', 'bucket', 'gulp', 'pincer', 'squid', 'lamp'], BOSSHAT = ['gulp', 'pincer', 'squid', 'lamp']; // the last four are only for who beat that boss
 
 // pull > 0 means it drags you in unless you hold on to something
 export const FISH = [
@@ -79,13 +79,16 @@ export const BADGES = [
   { id: 'catch', name: 'BIG CATCH', kind: 'given', how: 'FOR CREATORS' }, { id: 'first', name: 'FIRST CAST', kind: 'given', how: 'PLAY BEFORE RELEASE' },
   { id: 'hands', name: 'WET HANDS', kind: 'earned', how: 'FISH WITH NO ROD' }, { id: 'yanked', name: 'YANKED', kind: 'earned', how: 'GET PULLED IN' },
   { id: 'phantom', name: 'PHANTOM', kind: 'earned', how: 'CATCH THE PHANTOM' }, { id: 'museum', name: 'FULL MUSEUM', kind: 'earned', how: 'CATCH EVERY FISH' },
-  { id: 'bro', name: 'BIG BROTHER', kind: 'earned', how: '???' }, { id: 'secret', name: 'SECRET KEEPER', kind: 'earned', how: 'FIND EVERY SECRET' }];
+  { id: 'bro', name: 'BIG BROTHER', kind: 'earned', how: '???' }, { id: 'secret', name: 'SECRET KEEPER', kind: 'earned', how: 'FIND EVERY SECRET' },
+  { id: 'gold', name: 'GOLD RUSH', kind: 'earned', how: 'CATCH A GOLDEN FISH' }, { id: 'lights', name: 'LIGHTS ON', kind: 'earned', how: 'BEAT LIGHTS OUT' }];
 export const SECRETS = 7;
 export const YANKS = 25, GIVEN = BADGES.filter(b => b.kind === 'given').map(b => b.id), badge = id => BADGES.find(b => b.id === id);
 // may somebody wear this badge? The server asks the same question, with what it knows itself
 export const mayWear = (id, owner, given) => { const b = badge(id); return !!b && (b.kind === 'earned' || owner || (b.kind === 'given' && given.includes(id))); };
 // what has this save file earned?
-export const earned = s => ({ hands: !!s.wet, yanked: (s.yanks || 0) >= YANKS, phantom: FISH.some(f => f.sly && s.seen?.[f.name]), museum: FISH.every(f => s.seen?.[f.name]), bro: FISH.some(f => f.drags && s.seen?.[f.name]), secret: (s.secrets?.length || 0) >= SECRETS });
+export const earned = s => ({ hands: !!s.wet, yanked: (s.yanks || 0) >= YANKS, phantom: FISH.some(f => f.sly && s.seen?.[f.name]), museum: FISH.every(f => s.seen?.[f.name]), bro: FISH.some(f => f.drags && s.seen?.[f.name]), secret: (s.secrets?.length || 0) >= SECRETS, gold: (s.golds || 0) > 0, lights: !!s.beat?.includes(3) });
+// KING OF THE DOCK: is this head on the dock?
+export const onDock = (x, y, z) => Math.abs(x) < 1.7 && z > 7.9 && z < 19.3 && y > .6 && y < 3.6;
 
 // ---------- boss fights ----------
 // A boss comes up every ten minutes by the clock, and every other one is the BIG one: on the hour, at 20 past and at 20 to, so it is the same one for everybody everywhere. Times are in milliseconds.
@@ -100,7 +103,7 @@ export class Fight {
   // points from a few shots. Nobody can shoot faster than the gun does
   hit(n, pts, now) {
     if (this.won || this.by[n] === undefined || now < this.start || now > this.start + lasts(this.kind) || !Number.isInteger(pts) || pts < 1 || pts > 12) return false;
-    const s = now / 1000 | 0, c = this.sec[n]; if (c?.s === s && c.p + pts > 20) return false; this.sec[n] = { s, p: (c?.s === s ? c.p : 0) + pts };
+    const s = now / 1000 | 0, c = this.sec[n]; if (c?.s === s && c.p + pts > 26) return false; this.sec[n] = { s, p: (c?.s === s ? c.p : 0) + pts };
     this.by[n] += Math.min(pts, this.hp); this.hp = Math.max(0, this.hp - pts); if (this.hp < .5) { this.hp = 0; this.won = true; this.wonAt = now; } return true;
   }
 }
