@@ -126,7 +126,7 @@ export class Mover {
   constructor() {
     this.pos = new V(); this.yaw = 0; this.vel = new V(); this.head = new V();
     this.hands = [0, 1].map(() => ({ last: null, local: new V(), touch: false, held: false, speed: new V(), tap: 0, sink: 0, push: 0, rel: new V() }));
-    this.hist = []; this.pull = null; this.grounded = false; this.contact = false; this.swimming = false;
+    this.hist = []; this.boost = 1; this.pull = null; this.grounded = false; this.contact = false; this.swimming = false;
   }
   world(l, out) { return out.copy(l).applyAxisAngle(UP, this.yaw).add(this.pos); }
   handWorld(i, head, l, out) {
@@ -237,7 +237,7 @@ export class Mover {
     while (T > .1 && this.hist.length > 1) T -= this.hist.shift().dt;
     if (use.length) {
       const v = new V(); for (const x of this.hist) v.add(x.m); v.divideScalar(T);
-      if (v.length() > .4) this.vel.copy(v.multiplyScalar(1.15).clampLength(0, 7));
+      if (v.length() > .4) this.vel.copy(v.multiplyScalar(1.15 * this.boost).clampLength(0, 7 * this.boost));
     }
     this.head.copy(head);
   }

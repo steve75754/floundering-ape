@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import { Gore, makeBeast } from './src/beast.js';
+import { Net } from './src/net.js';
 import fs from 'fs';
 // Plays the game with pretend hands, without a headset. Run: npm test
 import { Vector3 as V, Quaternion, Scene, Object3D, BoxGeometry, Mesh } from 'three';
@@ -119,3 +122,7 @@ ok('the boat is repaired by updates only, and the log always says so', BOAT >= 1
 { const all = [...THINGS.map(t => t.says), ...POSTERS.flatMap(p => p.lines.map(l => l[0])), ...NEWS.flatMap(n => [n.name, ...n.lines])].join(' '); ok('the clues never say where they are from', !/city|lobst/i.test(all.replace(/BLUE LOBS\b/g, ''))); ok('clues fit on two lines, and none is there twice', THINGS.every(t => t.says.length < 62) && new Set(THINGS.map(t => t.id)).size === THINGS.length); }
 // ---------- the start menu ----------
 ok('the start menu has every part it needs', (() => { const h = fs.readFileSync('page.html', 'utf8'); return MENU.every(t => h.includes(`id="t-${t}"`)) && ['panel', 'page', 'own', 'key', 'keep', 'vr', 'play', 'note'].every(t => h.split(`id="${t}"`).length === 2) && !/owner/i.test(h); })());
+// ---------- be the monster ----------
+{ const g = new Gore(40), D = new THREE.Vector3(0, 2, 0); g.make(D, 1, 0xa8633f, true); for (let i = 0; i < 200; i++) g.update(.02); const on = g.bits.filter(b => b.t > 0); ok('ripped pieces land on the ground and stay there', on.length === 34 && on.every(b => b.down && b.p.y >= 1 && b.p.y < 1.3)); for (let i = 0; i < 200; i++) g.update(.02); ok('and are gone after a while', !g.mesh.visible);
+  g.make(D, 1, 0xa8633f, false); ok('no red without blood', !g.bits.some(b => b.t > 0 && b.red)); const box = new THREE.Box3().setFromObject(makeBeast()); ok('the swamp monster stands on the ground and is bigger than an ape', box.min.y > -.05 && box.max.y > 1.4 && box.max.y < 2, JSON.stringify(box)); }
+{ const n = new Net({ url: 'x', me: () => ({}) }); n.n = 2; n.hear({ t: 'g', m: 'beast', on: true, left: 90, mon: [1, 'x'], r: { 1: 0, 2: 0, 3: 0 } }); ok('the board tells you to run', n.status().join() === '1:30   RUN!,1 MONSTER'); n.hear({ t: 'g', m: 'beast', on: true, left: 90, mon: [1, 2], r: { 1: 0, 2: 0, 3: 0 } }); ok('and a monster what to do', n.status().join() === '1:30   RIP THEM,1 APE LEFT'); }

@@ -7,7 +7,7 @@ import { BOSSHATS } from './extras.js';
 import { shovelParts } from './bait.js';
 import { buildLands } from './lands.js';
 import { S, NIGHT, mergeChunks, HAZE, MAT, time, at, paint, merge, tube, texture, rnd, noise, noise3, fbm, mix, step, clamp, look } from './surfaces.js';
-import { T2, MAT2, SKY2, LUM, light } from './retro.js';
+import { T2, MAT2, SKY2, LUM, LAMP, LIT, light } from './retro.js';
 look.light = light; Object.assign(MAT, MAT2);
 const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z);
 
@@ -179,15 +179,15 @@ export function buildWorld(scene) {
   const map = texture(M, M, (u, v) => { const x = u * Q, y = v * Q, i = x | 0, j = y | 0, f = x - i, g = y - j, o = (j * (Q + 1) + i) * 3, d = (Q + 1) * 3, s = k => mix(mix(slow[o + k], slow[o + 3 + k], f), mix(slow[o + d + k], slow[o + d + 3 + k], f), g); return [shade[Math.round(v * M) * M + Math.round(u * M)], s(0), s(1), s(2)]; }, false); map.magFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   // square pixels, hard edges between kinds of ground, one flat light
   const gm = new THREE.MeshBasicMaterial();
-  gm.onBeforeCompile = s => { Object.assign(s.uniforms, { map_: { value: map }, t2: { value: T2.litter }, t3: { value: T2.dirt }, t4: { value: T2.mud }, lum: LUM });
-    s.vertexShader = 'varying vec3 wp; varying float sh;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n wp=position; sh=.66+.36*max(0.,dot(normal,vec3(${new V(-.35, .85, .4).normalize().toArray().map(v => v.toFixed(4))})))+.06*normal.y;`);
-    s.fragmentShader = 'varying vec3 wp; varying float sh; uniform sampler2D map_,t2,t3,t4; uniform vec3 lum;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec2 c=(floor(wp.xz*25.6)+.5)/25.6, uv=wp.xz/5.; vec4 k=texture2D(map_,c/${W}.+.5); float j=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5)*.3-.15;
+  gm.onBeforeCompile = s => { Object.assign(s.uniforms, { map_: { value: map }, t2: { value: T2.litter }, t3: { value: T2.dirt }, t4: { value: T2.mud }, lum: LUM, lamp: LAMP });
+    s.vertexShader = 'varying vec3 wp; varying float sh,vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vD=length(mvPosition.xyz);').replace('#include <begin_vertex>', `#include <begin_vertex>\n wp=position; sh=.66+.36*max(0.,dot(normal,vec3(${new V(-.35, .85, .4).normalize().toArray().map(v => v.toFixed(4))})))+.06*normal.y;`);
+    s.fragmentShader = 'varying vec3 wp; varying float sh,vD; uniform float lamp; uniform sampler2D map_,t2,t3,t4; uniform vec3 lum;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec2 c=(floor(wp.xz*25.6)+.5)/25.6, uv=wp.xz/5.; vec4 k=texture2D(map_,c/${W}.+.5); float j=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5)*.3-.15;
       vec3 a=texture2D(t2,uv).rgb*mix(.8,1.2,k.a), b2=texture2D(t3,uv).rgb*1.05, d2=texture2D(t4,uv).rgb; if(c.x<-44.) d2*=vec3(1.3,1.22,1.05);
       vec3 o=k.b*.85+(.5-k.a)*.9+j>.5?b2:a; if(k.g+j*.7<.5||k.b+j*1.5>.9) o=d2;
       float J=j*9.+(k.a-.5)*9.; if(length(c-vec2(6.,-112.))+J<25.) o=mix(vec3(.27,.31,.36),vec3(.46,.5,.55),d2.g*2.4)*(k.b+j*1.5>.9?.8:1.);
       if(length(c-vec2(-6.,106.))+J<20.) o=a.rrr*.55+vec3(.05,.035,.035); if(length(c-vec2(78.,-78.))+J<18.) o=mix(o,o.ggg*.8,.65);
       if(length(c-vec2(-104.,34.))<18.) o=wp.y>1.1+j?a:d2*vec3(1.3,1.22,1.05); if(wp.y<.12) o*=.72; if(wp.y<7.) o*=mix(1.,.55,clamp(-wp.y/2.5,0.,1.));
-      diffuseColor.rgb=o*1.45*sh*mix(1.,k.r,.7)*lum;`); };
+      diffuseColor.rgb=o*1.45*sh*mix(1.,k.r,.7)*${LIT};`); };
   // Neighbouring pieces of ground have more or fewer corners, so their edges do not quite meet. A hem hanging down from every edge hides the cracks.
   const hem = (g, q) => { const p = g.attributes.position, n = g.attributes.normal, N = p.count, row = q + 1, e = []; for (let i = 0; i < q; i++) e.push([i + 1, i], [q * row + i, q * row + i + 1], [i * row, (i + 1) * row], [(i + 1) * row + q, i * row + q]);
     const P = [...p.array], Q = [...n.array], ix = [...g.index.array], low = new Map(), drop = k => { if (!low.has(k)) { low.set(k, P.length / 3); P.push(p.getX(k), p.getY(k) - .9, p.getZ(k)); Q.push(n.getX(k), n.getY(k), n.getZ(k)); } return low.get(k); };

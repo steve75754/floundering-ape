@@ -14,8 +14,8 @@ export const furHex = f => new Color().setHSL(...hsl(f), SRGB).getHex();
 export const furFrom = hex => { const q = new Color(hex).getHSL({}, SRGB); return [q.h, Math.min(1, q.s / .7), Math.max(0, Math.min(1, (q.l - .1) / .65))]; };
 const css = f => { const [h, s, l] = hsl(f); return `hsl(${h * 360} ${s * 100}% ${l * 100}%)`; };
 
-export const SETTINGS = { turn: 'snap', speed: .2, volume: .8, edges: 1, blink: false, music: true };
-export const goodSettings = s => { const o = { ...SETTINGS }; s ||= {}; if (['snap', 'smooth', 'off'].includes(s.turn)) o.turn = s.turn; for (const k of ['speed', 'volume']) if (near01(s[k])) o[k] = s[k]; if ([0, 1, 2].includes(s.edges)) o.edges = s.edges; o.blink = s.blink === true; o.music = s.music !== false; return o; };
+export const SETTINGS = { turn: 'snap', speed: .2, volume: .8, edges: 1, blink: false, music: true, blood: true };
+export const goodSettings = s => { const o = { ...SETTINGS }; s ||= {}; if (['snap', 'smooth', 'off'].includes(s.turn)) o.turn = s.turn; for (const k of ['speed', 'volume']) if (near01(s[k])) o[k] = s[k]; if ([0, 1, 2].includes(s.edges)) o.edges = s.edges; o.blink = s.blink === true; o.music = s.music !== false; o.blood = s.blood !== false; return o; };
 export const snapAngle = s => 15 + Math.round(s.speed * 5) * 15, smoothSpeed = s => 40 + s.speed * 200; // degrees, and degrees a second
 
 export class Computer {

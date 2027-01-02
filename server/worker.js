@@ -5,7 +5,7 @@ import { FULL, WHYS, HATS, FISH, RINGS, GIVEN, goodName, goodFur, goodCode, easy
 import { goodPose, possible, touching, fresh, DAY } from './checks.js';
 
 const KICKS = 3;                       // this many different players must report someone
-const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180, slap: 120, king: 90 }; const TWO = ['tag', 'slap', 'king']; // seconds
+const WAIT = 10, LONG = { race: 300, tag: 120, derby: 180, slap: 120, king: 90, beast: 180 }; const TWO = ['tag', 'slap', 'king', 'beast'], HEAD = 8e3, CHANGE = 3e3; // seconds
 const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const goodTag = t => typeof t === 'string' && /^[0-9a-f]{16}$/.test(t);
 
@@ -135,16 +135,18 @@ export class Room extends DurableObject {
 
   // ---------- games, with the server as referee ----------
   start(me, m) {
-    if (this.game || !LONG[m]) return; const l = this.here(); if (TWO.includes(m) && l.length < 2) return this.send(me.ws, { t: 'say', s: `${{ tag: 'TAG', slap: 'SLAP BATTLE', king: 'KING OF THE DOCK' }[m]} NEEDS TWO PLAYERS` });
+    if (this.game || !LONG[m]) return; const l = this.here(); if (TWO.includes(m) && l.length < 2) return this.send(me.ws, { t: 'say', s: `${{ tag: 'TAG', slap: 'SLAP BATTLE', king: 'KING OF THE DOCK', beast: 'BE THE MONSTER' }[m]} NEEDS TWO PLAYERS` });
     this.game = { m, on: false, t: Date.now(), in: Object.fromEntries(l.map(p => [p.n, 0])), done: {}, it: null }; this.tell({ t: 'start', m, n: me.n }); this.timer = setInterval(() => this.tick(), 500); this.tick();
   }
-  out(n, quit) { const g = this.game; if (!g || g.in[n] === undefined) return; delete g.in[n]; if (quit) { const p = this.here().find(p => p.n === n); if (p) this.send(p.ws, { t: 'out' }); } const left = Object.keys(g.in).map(Number); if (left.length < (TWO.includes(g.m) ? 2 : 1)) return this.finish(); if (g.it === n) this.tagged(left[Math.random() * left.length | 0]); }
+  out(n, quit) { const g = this.game; if (!g || g.in[n] === undefined) return; delete g.in[n]; if (quit) { const p = this.here().find(p => p.n === n); if (p) this.send(p.ws, { t: 'out' }); } const left = Object.keys(g.in).map(Number); if (left.length < (TWO.includes(g.m) ? 2 : 1)) return this.finish(); if (g.mon) { g.mon = g.mon.filter(q => q !== n); if (!g.mon.length) this.beast(left[Math.random() * left.length | 0], HEAD); if (g.mon.length >= left.length) return this.finish(true); } if (g.it === n) this.tagged(left[Math.random() * left.length | 0]); }
+  // be the monster: n turns into one, and cannot rip anybody for a moment
+  beast(n, wait) { const g = this.game; (g.mon ||= []).push(n); (g.from ||= {})[n] = Date.now() + wait; }
   tagged(n) { const g = this.game; g.was = g.it; g.it = n; g.safe = Date.now() + 2000; }
   tick() {
     const g = this.game; if (!g) return clearInterval(this.timer); const now = Date.now(), s = (now - g.t) / 1000;
-    if (!g.on) { if (s >= WAIT) { g.on = true; g.t = now; if (g.m === 'tag') { const l = Object.keys(g.in).map(Number); this.tagged(l[Math.random() * l.length | 0]); } } }
-    else { if (g.it) g.in[g.it] += .5; if (g.m === 'king') { const l = Object.keys(g.in).filter(n => { const p = this.pose.get(+n); return p && now - p.t < 3000 && onDock(...p.d); }); g.k = l.length === 1 ? +l[0] : l.length ? -1 : 0; if (g.k > 0) g.in[g.k]++; } /* alone on the dock: a point every half second */ const n = Object.keys(g.in).length; if (s >= LONG[g.m] || (g.m === 'race' && (Object.keys(g.done).length >= n || (g.first && now - g.first > 60e3)))) return this.finish(); }
-    this.tell({ t: 'g', m: g.m, on: g.on, left: Math.max(0, Math.ceil((g.on ? LONG[g.m] : WAIT) - (Date.now() - g.t) / 1000)), it: g.it, k: g.k, r: g.in, done: g.done });
+    if (!g.on) { if (s >= WAIT) { g.on = true; g.t = now; if (g.m === 'tag' || g.m === 'beast') { const l = Object.keys(g.in).map(Number), n = l[Math.random() * l.length | 0]; g.m === 'tag' ? this.tagged(n) : this.beast(n, HEAD); } } }
+    else { if (g.over && now - g.over > 3000) return this.finish(true); /* time to see the last rip */ if (g.it) g.in[g.it] += .5; if (g.m === 'king') { const l = Object.keys(g.in).filter(n => { const p = this.pose.get(+n); return p && now - p.t < 3000 && onDock(...p.d); }); g.k = l.length === 1 ? +l[0] : l.length ? -1 : 0; if (g.k > 0) g.in[g.k]++; } /* alone on the dock: a point every half second */ const n = Object.keys(g.in).length; if (s >= LONG[g.m] || (g.m === 'race' && (Object.keys(g.done).length >= n || (g.first && now - g.first > 60e3)))) return this.finish(true); }
+    this.tell({ t: 'g', m: g.m, on: g.on, left: Math.max(0, Math.ceil((g.on ? LONG[g.m] : WAIT) - (Date.now() - g.t) / 1000)), it: g.it, k: g.k, mon: g.mon, r: g.in, done: g.done });
   }
   // slap battle. Whoever gets slapped says so, because only their own game knows it for sure. The server checks that it could be true.
   slapped(me, by) {
@@ -157,9 +159,11 @@ export class Room extends DurableObject {
     const g = this.game; if (!g?.on || g.in[me.n] === undefined) return;
     if (g.m === 'race' && g.in[me.n] < RINGS.length) { const [x, z] = RINGS[g.in[me.n]]; if (Math.hypot(d[0] - x, d[2] - z) < 2.3 && ++g.in[me.n] === RINGS.length) { g.done[me.n] = +((now - g.t) / 1000).toFixed(1); g.first ||= now; } }
     if (g.m === 'tag' && g.it === me.n) for (const q of this.here()) { const o = this.pose.get(q.n); if (q.n === me.n || g.in[q.n] === undefined || !o || this.hidden(q, me) || (q.n === g.was && now < g.safe) || !touching(d, o.d)) continue; this.tagged(q.n); this.tell({ t: 'tag', by: me.n, n: q.n }); break; }
+    if (g.mon?.includes(me.n) && now >= g.from[me.n]) for (const q of this.here()) { const o = this.pose.get(q.n); if (g.in[q.n] === undefined || g.mon.includes(q.n) || !o || this.hidden(q, me) || !touching(d, o.d)) continue; g.in[me.n]++; this.beast(q.n, CHANGE); this.tell({ t: 'rip', by: me.n, n: q.n }); if (g.mon.length === Object.keys(g.in).length) { g.last = q.n; g.over = now; } break; }
   }
-  finish() { const g = this.game; clearInterval(this.timer); this.game = null; const l = Object.entries(g.in).map(([n, v]) => [+n, v]); if (!g.on) return this.tell({ t: 'end', m: g.m, rank: [] });
-    l.sort((a, b) => g.m === 'race' ? (g.done[a[0]] ?? 1e6 - a[1]) - (g.done[b[0]] ?? 1e6 - b[1]) : g.m === 'tag' ? a[1] - b[1] : b[1] - a[1]); this.tell({ t: 'end', m: g.m, rank: l.map(([n, v]) => [n, g.m === 'race' ? g.done[n] ?? null : v]) }); }
+  // done: it was played to the end, instead of everybody leaving
+  finish(done) { const g = this.game; clearInterval(this.timer); this.game = null; const l = Object.entries(g.in).map(([n, v]) => [+n, v]); if (!g.on) return this.tell({ t: 'end', m: g.m, rank: [] });
+    l.sort((a, b) => g.m === 'race' ? (g.done[a[0]] ?? 1e6 - a[1]) - (g.done[b[0]] ?? 1e6 - b[1]) : g.m === 'tag' ? a[1] - b[1] : b[1] - a[1]); this.tell({ t: 'end', m: g.m, win: !!done, mon: g.mon, last: g.last, rank: l.map(([n, v]) => [n, g.m === 'race' ? g.done[n] ?? null : v]) }); }
 }
 
 export class Desk extends DurableObject {

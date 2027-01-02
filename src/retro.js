@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { noise, fbm, mix, clamp, step, time } from './surfaces.js';
 const V = THREE.Vector3; let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const LUM = { value: new THREE.Color(1, 1, 1) };      // turned down at night
+export const LAMP = { value: 0 };                            // how bright the lantern in your hand is
+export const LIT = 'mix(lum,max(lum,vec3(1.,.82,.55)),lamp*smoothstep(9.,1.5,vD))'; // vD: how far away it is
 
 // ---------- textures ----------
 function finish(px, n, a) { const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { for (let k = 0; k < 3; k++) d[i * 4 + k] = clamp(px[i * 3 + k]) * 255; d[i * 4 + 3] = a ? a[i] : 255; }
@@ -48,9 +50,9 @@ export const SKY2 = (() => { const w = 256, h = 128, d = new Uint8Array(w * h * 
 // ---------- materials: no lights, no shine, just the texture times the painted color ----------
 function make(key, tex, tri, { always, ...o } = {}) { // `always`: as bright at night as by day
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, ...(tri ? {} : { map: tex }), ...o }); m.customProgramCacheKey = () => 'r' + key;
-  m.onBeforeCompile = s => { s.uniforms.tx = { value: tex }; s.uniforms.lum = always ? { value: new THREE.Color(1, 1, 1) } : LUM;
-    s.vertexShader = 'varying vec3 vP,vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vP=position; vO=normal;');
-    s.fragmentShader = 'varying vec3 vP,vO; uniform sampler2D tx; uniform vec3 lum;\n' + s.fragmentShader.replace('#include <map_fragment>', (tri ? `vec3 b=abs(vO), q=vP*${tri.toFixed(3)}; vec2 dx=max(b.x,max(b.y,b.z))==b.x?q.zy:b.y>b.z?q.xz:q.xy; vec3 gx=dFdx(q),gy=dFdy(q); diffuseColor.rgb*=textureGrad(tx,dx,b.x>=max(b.y,b.z)?gx.zy:b.y>b.z?gx.xz:gx.xy,b.x>=max(b.y,b.z)?gy.zy:b.y>b.z?gy.xz:gy.xy).rgb;` : '#include <map_fragment>') + '\n diffuseColor.rgb*=lum;'); };
+  m.onBeforeCompile = s => { s.uniforms.tx = { value: tex }; s.uniforms.lum = always ? { value: new THREE.Color(1, 1, 1) } : LUM; s.uniforms.lamp = LAMP;
+    s.vertexShader = 'varying vec3 vP,vO; varying float vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vD=length(mvPosition.xyz);').replace('#include <begin_vertex>', '#include <begin_vertex>\n vP=position; vO=normal;');
+    s.fragmentShader = 'varying vec3 vP,vO; varying float vD; uniform float lamp; uniform sampler2D tx; uniform vec3 lum;\n' + s.fragmentShader.replace('#include <map_fragment>', (tri ? `vec3 b=abs(vO), q=vP*${tri.toFixed(3)}; vec2 dx=max(b.x,max(b.y,b.z))==b.x?q.zy:b.y>b.z?q.xz:q.xy; vec3 gx=dFdx(q),gy=dFdy(q); diffuseColor.rgb*=textureGrad(tx,dx,b.x>=max(b.y,b.z)?gx.zy:b.y>b.z?gx.xz:gx.xy,b.x>=max(b.y,b.z)?gy.zy:b.y>b.z?gy.xz:gy.xy).rgb;` : '#include <map_fragment>') + `\n diffuseColor.rgb*=${LIT};`); };
   return m;
 }
 export const MAT2 = {

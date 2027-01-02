@@ -42,17 +42,18 @@ export class Net {
     else if (m.t === 'pound' && p) this.on('pound', p);
     else if (m.t === 'night') this.on('night', !!m.on);
     else if (m.t === 'start') this.on('start', m);
-    else if (m.t === 'g') { const was = this.game; this.game = { m: m.m, on: m.on, left: m.left, it: m.it, k: m.k || 0, r: m.r || {}, done: m.done || {}, mine: (m.r || {})[this.n] !== undefined }; if (m.on && !was?.on && this.game.mine) this.on('go', this.game); if (was && this.game.mine && m.m === 'race' && this.game.r[this.n] > (was.r[this.n] || 0)) this.on('ring'); if (m.it && was?.it !== m.it && m.it === this.n) this.on('it'); }
-    else if (m.t === 'boss') this.on('boss', m.f); else if (m.t === 'pt') this.on('pt', m); else if (m.t === 'tag') this.on('tag', m); else if (m.t === 'out') { this.game = null; this.on('out'); }
-    else if (m.t === 'end') { this.game = null; this.on('end', { m: m.m, rank: Array.isArray(m.rank) ? m.rank : [] }); }
+    else if (m.t === 'g') { const was = this.game; this.game = { m: m.m, on: m.on, left: m.left, it: m.it, k: m.k || 0, mon: Array.isArray(m.mon) ? m.mon.filter(Number.isInteger) : [], r: m.r || {}, done: m.done || {}, mine: (m.r || {})[this.n] !== undefined }; if (m.on && !was?.on && this.game.mine) this.on('go', this.game); if (was && this.game.mine && m.m === 'race' && this.game.r[this.n] > (was.r[this.n] || 0)) this.on('ring'); if (m.it && was?.it !== m.it && m.it === this.n) this.on('it'); }
+    else if (m.t === 'boss') this.on('boss', m.f); else if (m.t === 'pt') this.on('pt', m); else if (m.t === 'tag') this.on('tag', m); else if (m.t === 'rip') this.on('rip', m); else if (m.t === 'out') { this.game = null; this.on('out'); }
+    else if (m.t === 'end') { this.game = null; this.on('end', { m: m.m, win: !!m.win, last: m.last | 0, mon: Array.isArray(m.mon) ? m.mon : [], rank: Array.isArray(m.rank) ? m.rank : [] }); }
     else if (m.t === 'desk') { this.desk = { reports: m.reports || [], bans: m.bans || [], badges: m.badges || [], ended: !!m.ended }; this.on('desk'); }
     else if (m.t === 'given' && Array.isArray(m.given)) { const was = this.given || []; this.given = m.given.filter(b => GIVEN.includes(b)); this.on('given', { fresh: this.given.filter(b => !was.includes(b)) }); }
     else if (m.t === 'say') this.on('say', String(m.s).slice(0, 60));
   }
   // two lines for the scoreboard, or null
   status() {
-    const g = this.game; if (!g?.mine) return null; const mm = s => `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`, name = { race: 'RING RACE', tag: 'TAG', derby: 'FISHING DERBY', slap: 'SLAP BATTLE', king: 'KING OF THE DOCK' }[g.m]; if (!g.on) return [String(g.left), name];
+    const g = this.game; if (!g?.mine) return null; const mm = s => `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`, name = { race: 'RING RACE', tag: 'TAG', derby: 'FISHING DERBY', slap: 'SLAP BATTLE', king: 'KING OF THE DOCK', beast: 'BE THE MONSTER' }[g.m]; if (!g.on) return [String(g.left), name];
     if (g.m === 'tag') return [mm(g.left), g.it === this.n ? 'YOU ARE IT' : `${this.who(g.it)} IS IT`];
+    if (g.m === 'beast') { const k = g.mon.length, left = Object.keys(g.r).length - k; return g.mon.includes(this.n) ? [`${mm(g.left)}   RIP THEM`, `${left} APE${left === 1 ? '' : 'S'} LEFT`] : [`${mm(g.left)}   ${left === 1 ? 'LAST APE!' : 'RUN!'}`, `${k} MONSTER${k === 1 ? '' : 'S'}`]; }
     if (g.m === 'king') return [`${mm(g.left)}   YOU ${g.r[this.n]}`, g.k === this.n ? 'YOU ARE THE KING!' : g.k > 0 ? `${this.who(g.k)} IS KING ${g.r[g.k]}` : g.k ? 'PUSH THEM OFF!' : 'THE DOCK IS EMPTY'];
     const l = Object.entries(g.r).map(([n, v]) => [+n, v]).sort((a, b) => b[1] - a[1]), i = l.findIndex(q => q[0] === this.n);
     return g.m === 'race' ? [`RING ${Math.min(17, g.r[this.n] + 1)} OF 17`, `PLACE ${i + 1} OF ${l.length}`] : [`${mm(g.left)}   YOU ${g.r[this.n]}`, l.filter(q => q[0] !== this.n).slice(0, 2).map(([n, v]) => `${this.who(n)} ${v}`).join('   ') || ' '];
