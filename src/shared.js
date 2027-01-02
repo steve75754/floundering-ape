@@ -93,7 +93,7 @@ export const onDock = (x, y, z) => Math.abs(x) < 1.7 && z > 7.9 && z < 19.3 && y
 // ---------- boss fights ----------
 // A boss comes up every ten minutes by the clock, and every other one is the BIG one: on the hour, at 20 past and at 20 to, so it is the same one for everybody everywhere. Times are in milliseconds.
 export const BOSSES = ['BIG GULP', 'KING PINCH', 'THE SQUISHER', 'LIGHTS OUT'], BIG = 3, PERIOD = 600e3, WARN = 60e3, LAST = 150e3, TOUGH = 300; // TOUGH: health for each player who joins
-export const lasts = kind => kind === BIG ? 240e3 : LAST, tough = kind => kind === BIG ? 650 : TOUGH, AFTER = 45e3, NUKE = 22; // after the big one is beaten: seconds until the nuke, and time for all of it
+export const lasts = kind => kind === BIG ? 240e3 : LAST, tough = kind => kind === BIG ? 900 : TOUGH, AFTER = 45e3, NUKE = 22; // after the big one is beaten: seconds until the nuke, and time for all of it
 export class Fight {
   constructor(id, kind, start) { this.id = id; this.kind = kind; this.start = start; this.hp = this.max = 0; this.by = {}; this.won = false; this.sec = {}; }
   join(n) { if (this.won || this.by[n] !== undefined) return false; this.by[n] = 0; this.max += tough(this.kind); this.hp += tough(this.kind); return true; }
